@@ -35,16 +35,17 @@ export function planRegionFields(regions: SyncRegion[], documents: SyncDocument[
   for (const doc of documents) {
     if (!doc.tender_id || doc.method !== method) continue;
     const have = existing.filter(f => f.document_id === doc.id);
-    const keys = new Set(have.map(f => normKey(f.field_key)));
+    const keys = new Set(have.map(f => normKey(centerKey(f.field_key))));
     const last = new Map<string,number>();
     for (const f of have) last.set(f.field_group ?? 'Khác',Math.max(last.get(f.field_group ?? 'Khác') ?? 0,f.sort_order));
     for (const region of regions) {
       const source=effectiveRegionSource(region,inherited);
-      if (fixedRegionGroup(source) || keys.has(normKey(source))) continue;
+      const key = normKey(centerKey(source));
+      if (fixedRegionGroup(source) || keys.has(key)) continue;
       const known=KHLCNT_FIELDS.find(f=>normKey(f.key)===normKey(source));
       const group=known?.group ?? 'Khác', sort=(last.get(group) ?? 0)+1;
       result.push({document_id:doc.id,field_key:known?.key ?? source,label:known?.label ?? region.label ?? region.placeholder,value:null,confidence:0.3,needs_review:true,field_group:group,sort_order:sort});
-      last.set(group,sort); keys.add(normKey(source));
+      last.set(group,sort); keys.add(key);
     }
   }
   return result;

@@ -141,7 +141,7 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
           <label><span className="mb-1 block text-xs font-medium text-muted-foreground">{f.label} {usage.isNew ? <span className="ml-1 text-primary">Mới</span> : null}</span>
           {isDateField(f.key, f.label) ? <DateField value={values[f.key] ?? ''} readOnly={!canWrite} onChange={v => onChange(f.key, v)} /> :
             <input className="input" value={values[f.key] ?? ''} readOnly={!canWrite} onChange={e => onChange(f.key,e.target.value)} />}
-          </label><details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Dùng ở {usage.symbols} ký hiệu / {usage.templates} mẫu</summary><ul className="mt-1 space-y-1">{usage.rows.map((r,i) => <li key={`${r.template_id}:${r.placeholder}:${i}`}>{r.placeholder} – {methodTemplates.find(t=>t.id===r.template_id)?.name}</li>)}</ul></details>
+          </label><details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Dùng ở {usage.symbols} ký hiệu / {usage.templates} mẫu</summary><ul className="mt-1 space-y-1">{usage.rows.map((r,i) => <li key={`${r.template_id}:${r.placeholder}:${i}`}>{r.placeholder} → {r.source_field || f.key} · {r.label} – {methodTemplates.find(t=>t.id===r.template_id)?.name}</li>)}</ul></details>
         </div>; })}</div>}
     </section>
     <section className="panel">

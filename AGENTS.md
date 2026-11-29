@@ -19,6 +19,7 @@
 
 - The region directory groups normalized symbols within explicit method/module scope; metadata-only group edits use a version-checked atomic RPC, while deletion removes only one mapping and never edits Word bytes.
 - Tender region synchronization uses region-sync with browser-safe resolution/planning helpers; it adds only missing effective keys to method-matched linked documents, and field provenance follows the same source resolution as centerFields.
+- Region synchronization orchestration uses injected read/insert adapters; atomic metadata RPC tests run the migration in isolated PostgreSQL so verification cannot mutate live records.
 - Tender export order persists separately per tender; module-filtered suggestions never query other modules, and selecting a shared signer copies signer/authorization fields into the tender JSON snapshot so directory edits cannot silently change other tenders.
 
 - Tender export resolves verified Word aliases in a browser-safe helper, reads only the selected tender's shared data plus its selected document, and records tender linkage; explicit empty document values and template examples must not become fallback data.

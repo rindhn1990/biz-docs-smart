@@ -17,7 +17,7 @@ export function TemplateAutoDetect({
   storagePath: string;
   mappings: Mapping[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (symbols: string[]) => Promise<void>;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
@@ -68,7 +68,7 @@ export function TemplateAutoDetect({
       );
       const failed = results.find((result) => result.error)?.error;
       if (failed) throw failed;
-      onSaved();
+      await onSaved(selected.map(row => row.placeholder));
       toast.success(`Đã lưu ${selected.length} giá trị đã duyệt`);
       onClose();
     } catch (error) {

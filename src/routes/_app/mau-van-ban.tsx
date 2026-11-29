@@ -162,7 +162,7 @@ function TemplatesPage() {
       const { data, error } = await supabase
         .from("template_mappings")
         .select("*")
-        .eq("template_id", currentId!)
+        .eq("template_id", currentId ?? "")
         .order("sort_order");
       if (error) throw error;
       return data as Mapping[];
@@ -280,7 +280,7 @@ function TemplatesPage() {
       toast.error("Tên chỗ trống chỉ gồm chữ, số và dấu gạch dưới");
       return;
     }
-    if (rows.some((r) => r.placeholder === placeholder)) {
+    if (rows.some((r) => normKey(r.placeholder) === normKey(placeholder))) {
       toast.error("Chỗ trống này đã có trong mẫu");
       return;
     }
@@ -310,13 +310,13 @@ function TemplatesPage() {
   }
 
   async function handleDeleteMapping(id: string) {
+    if (!isAdmin) return;
     const { error } = await supabase.from("template_mappings").delete().eq("id", id);
     if (error) {
       toast.error("Không xoá được dòng", { description: error.message });
       return;
     }
-    await queryClient.invalidateQueries({ queryKey: ["template_mappings"] });
-    await queryClient.invalidateQueries({ queryKey: ["template_custom_fields"] });
+    await refreshRegionData(queryClient);
   }
 
   function editRegion(id: string, patch?: RegionPatch) {
@@ -481,8 +481,8 @@ function TemplatesPage() {
         .eq("id", current.id);
       if (error) throw error;
 
-      const known = new Set(rows.map((r) => r.placeholder));
-      const fresh = placeholders.filter((p) => !known.has(p));
+      const known = new Set(rows.map((r) => normKey(r.placeholder)));
+      const fresh = placeholders.filter((p) => !known.has(normKey(p)));
       const present = new Set(placeholders);
       const removed = rows.map((r) => r.placeholder).filter((p) => !present.has(p));
       if (fresh.length > 0) {
@@ -1053,14 +1053,11 @@ function TemplatesPage() {
                         <div className="flex items-center gap-1">
                         <Button variant="ghost" size="icon" className="size-7" title="Đưa vùng lên" aria-label={`Đưa ${m.placeholder} lên`} disabled={movingMapping || index === 0} onClick={() => void moveMapping(index, index - 1)}><ChevronUp className="size-4" /></Button>
                         <Button variant="ghost" size="icon" className="size-7" title="Đưa vùng xuống" aria-label={`Đưa ${m.placeholder} xuống`} disabled={movingMapping || index === rows.length - 1} onClick={() => void moveMapping(index, index + 1)}><ChevronDown className="size-4" /></Button>
-                        <button
-                          type="button"
-                          aria-label={`Xoá chỗ trống ${m.placeholder}`}
-                          onClick={() => void handleDeleteMapping(m.id)}
-                          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
+                        <ConfirmDelete title={`Xoá định nghĩa ${m.placeholder}?`} description="Chỉ xoá cấu hình ở mẫu này; không xoá chỗ trống trong Word, dữ liệu hồ sơ hoặc mẫu khác." onConfirm={() => handleDeleteMapping(m.id)}>
+                        <Button variant="ghost" size="icon" aria-label={`Xoá chỗ trống ${m.placeholder}`} title="Xoá định nghĩa ở mẫu này">
                           <Trash2 className="size-4" />
-                        </button>
+                        </Button>
+                        </ConfirmDelete>
                         </div>
                       </td>
                     ) : null}
@@ -1137,7 +1134,7 @@ function TemplatesPage() {
           storagePath={current.source_docx_path}
           mappings={rows}
           onClose={() => setDetecting(false)}
-          onSaved={() => { if(currentId) void regionSaved(currentId); }}
+          onSaved={async symbols => { if(currentId) await regionSaved(currentId, symbols); }}
         />
       ) : null}
     </div>

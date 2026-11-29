@@ -12,6 +12,7 @@ import { useFieldExamples } from "@/hooks/useFieldExamples";
 import { fieldExamplePlaceholder } from "@/lib/field-examples";
 import type { TemplateModule } from "@/lib/template-resolve";
 import { Button } from "@/components/ui/button";
+import { refreshRegionData, syncRegionToData } from '@/lib/region-sync';
 import { Input } from "@/components/ui/input";
 import { reorderedRows } from '@/lib/tender-template-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -429,7 +430,7 @@ export function FieldRowEditor({
     try {
       if (hasExampleMapping) {
         const { data, error } = await supabase.from("template_mappings")
-          .select("id,templates!inner(module)").eq("source_field", field.field_key)
+          .select("id,template_id,placeholder,templates!inner(module)").eq("source_field", field.field_key)
           .eq("templates.module", exampleModule);
         if (error) throw error;
         const ids = data.map((m) => m.id);
@@ -437,11 +438,19 @@ export function FieldRowEditor({
           const result = await supabase.from("template_mappings")
             .update({ value: exampleDraft.trim() || null }).in("id", ids);
           if (result.error) throw result.error;
+          if (exampleModule === 'tender') {
+            const destinations: string[] = [];
+            try {
+              for (const templateId of new Set(data.map(row => row.template_id))) {
+                destinations.push(...await syncRegionToData(templateId, data.filter(row => row.template_id === templateId).map(row => row.placeholder)));
+              }
+              toast.success('Đã lưu ví dụ', { description: [...new Set(destinations)].join('\n'), duration: 10000 });
+            } catch (error) {
+              toast.warning('Ví dụ đã lưu; chưa bổ sung được trường hồ sơ', { description: (error as Error).message });
+            }
+          }
         }
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["template_field_examples"] }),
-          queryClient.invalidateQueries({ queryKey: ["template_mappings"] }),
-        ]);
+        await refreshRegionData(queryClient);
       }
       await renameField();
       setEditingExample(false);

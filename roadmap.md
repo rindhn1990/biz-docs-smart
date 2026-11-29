@@ -5,6 +5,9 @@ Nguyên tắc: không sửa code khi chưa chốt hạng mục; ưu tiên module
 
 ## Trạng thái hiện tại (đã có)
 
+- [ ] 29/11: kiểm chứng ĐỢT 1/2 trước; nối mọi đường ghi vùng, sửa hàng loạt từ từng mẫu, kiểm thử 14 vùng và UI chỉ đọc; không sửa bốn tệp Word được bảo vệ.
+- [ ] 27/11: yêu cầu xóa dữ liệu phân hệ đã bỏ; chờ xác minh HR có cơ sở dữ liệu độc lập trước khi xóa.
+
 - [x] Tách app 27/11: đã bỏ toàn bộ phân hệ Nhân sự khỏi app_TMDT; giữ nguyên dữ liệu; 209 tests, tsgo, build và UI menu/mẫu/phân quyền/đường dẫn cũ đều đạt.
 - [ ] Tách app 27/11: bỏ phân hệ Đấu thầu khỏi app HR. Đang bị chặn vì công cụ liên dự án chỉ cho đọc bản sao; cần mở dự án HR để chỉnh trực tiếp.
 
