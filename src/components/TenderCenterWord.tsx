@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUp, ArrowDown, Download, Eye, Loader2, GripVertical, RotateCcw } from 'lucide-react';
+import { Download, Eye, Loader2, GripVertical, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -61,15 +61,16 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
     return data;
   }});
   const methodTemplates = orderedTenderTemplates(centerTemplatesForMethod(templates.data ?? [], method), order.data ?? []);
-  async function move(templateId: string, direction: number) {
-    if (!canWrite || ordering || busy || order.isLoading || order.error) return;
+  const [dragTemplateId, setDragTemplateId] = useState<string | null>(null);
+  async function move(templateId: string, targetId: string) {
+    if (!canWrite || ordering || busy || order.isLoading || order.error || templateId === targetId) return;
     const index = methodTemplates.findIndex(t => t.id === templateId);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= methodTemplates.length) return;
+    const target = methodTemplates.findIndex(t => t.id === targetId);
+    if (index < 0 || target < 0) return;
     const next = [...methodTemplates];
-    const current = next[index]; const other = next[target];
-    if (!current || !other) return;
-    next[index] = other; next[target] = current;
+    const [current] = next.splice(index, 1);
+    if (!current) return;
+    next.splice(target, 0, current);
     setOrdering(true);
     const {error} = await supabase.from('tender_template_order').upsert(next.map((t,i) => ({tender_id:tenderId,template_id:t.id,sort_order:i+1})),{onConflict:'tender_id,template_id'});
     if(error) toast.error('Không lưu được thứ tự', {description:error.message});
@@ -137,7 +138,7 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
       {fieldOrder.error ? <p className="p-4 text-sm text-destructive">Không tải được thứ tự trường.</p> : null}
       {mappings.error ? <p className="p-4 text-sm text-destructive">Không tải được trường dữ liệu từ mẫu.</p> : mappings.isLoading ? <Loader2 className="m-4 size-4 animate-spin" /> :
         <div className="grid gap-3 p-4 md:grid-cols-2">{fields.map((f,index) => { const usage = centerFieldUsage(f.key, selectedMappings, mappings.data?.inherited ?? new Map(), now); return <div key={f.key} data-field-key={f.key} onDragOver={e=>{if(canWrite&&dragKey)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragKey)void moveField(dragKey,f.key);}}>
-          {canWrite?<div className="mb-1 flex items-center gap-1"><Button variant="ghost" size="icon" className="size-7 cursor-grab" title="Kéo để đổi thứ tự" aria-label={`Kéo trường ${f.label}`} draggable={!fieldOrdering&&!fieldOrder.isLoading&&!fieldOrder.error} disabled={fieldOrdering||fieldOrder.isLoading||!!fieldOrder.error} onDragStart={e=>{setDragKey(f.key);e.dataTransfer.setData('text/plain',f.key);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragKey(null)}><GripVertical className="size-4"/></Button><Button variant="ghost" size="icon" className="size-7" title="Đưa trường lên" aria-label={`Đưa trường lên: ${f.label}`} disabled={index===0||fieldOrdering||fieldOrder.isLoading||!!fieldOrder.error} onClick={()=>{const target=fields[index-1];if(target)void moveField(f.key,target.key);}}><ArrowUp className="size-4"/></Button><Button variant="ghost" size="icon" className="size-7" title="Đưa trường xuống" aria-label={`Đưa trường xuống: ${f.label}`} disabled={index===fields.length-1||fieldOrdering||fieldOrder.isLoading||!!fieldOrder.error} onClick={()=>{const target=fields[index+1];if(target)void moveField(f.key,target.key);}}><ArrowDown className="size-4"/></Button></div>:null}
+          {canWrite?<div className="mb-1 flex items-center gap-1"><Button variant="ghost" size="icon" className="size-7 cursor-grab" title="Kéo để đổi thứ tự" aria-label={`Kéo trường ${f.label}`} draggable={!fieldOrdering&&!fieldOrder.isLoading&&!fieldOrder.error} disabled={fieldOrdering||fieldOrder.isLoading||!!fieldOrder.error} onDragStart={e=>{setDragKey(f.key);e.dataTransfer.setData('text/plain',f.key);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragKey(null)}><GripVertical className="size-4"/></Button></div>:null}
           <label><span className="mb-1 block text-xs font-medium text-muted-foreground">{f.label} {usage.isNew ? <span className="ml-1 text-primary">Mới</span> : null}</span>
           {isDateField(f.key, f.label) ? <DateField value={values[f.key] ?? ''} readOnly={!canWrite} onChange={v => onChange(f.key, v)} /> :
             <input className="input" value={values[f.key] ?? ''} readOnly={!canWrite} onChange={e => onChange(f.key,e.target.value)} />}
@@ -147,13 +148,11 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
     <section className="panel">
       <header className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Xuất Word theo gói thầu</h2></header>
       {order.error ? <p className="p-4 text-destructive">Không tải được thứ tự mẫu theo gói.</p> : null}
-      {templates.error ? <p className="p-4 text-destructive">Không tải được mẫu Word.</p> : <ul className="divide-y divide-border px-4">{selectedTemplates.map(t => <li className="flex flex-wrap items-center gap-2 py-3" key={t.id}>
+      {templates.error ? <p className="p-4 text-destructive">Không tải được mẫu Word.</p> : <ul className="divide-y divide-border px-4">{selectedTemplates.map(t => <li className={`flex flex-wrap items-center gap-2 py-3 ${dragTemplateId===t.id?'opacity-50':''}`} key={t.id} onDragOver={e=>{if(canWrite&&dragTemplateId)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragTemplateId)void move(dragTemplateId,t.id);setDragTemplateId(null);}}>
+        {canWrite ? <Button size="icon" variant="ghost" className="cursor-grab" title="Kéo để đổi thứ tự" aria-label={`Kéo mẫu ${t.name}`} draggable={!ordering && !busy && !order.isLoading && !order.error} disabled={ordering || !!busy || order.isLoading || !!order.error} onDragStart={e=>{setDragTemplateId(t.id);e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragTemplateId(null)}><GripVertical className="size-4" /></Button> : null}
         <span className="w-6 text-sm text-muted-foreground">{methodTemplates.findIndex(item => item.id === t.id)+1}.</span>
         <span className="min-w-0 flex-1 text-sm font-medium">{t.name}</span>
-        {canWrite ? <div className="flex gap-1">
-          <Button size="icon" variant="ghost" title="Đưa mẫu lên" aria-label={`Đưa mẫu lên: ${t.name}`} disabled={ordering || !!busy || order.isLoading || !!order.error || methodTemplates[0]?.id === t.id} onClick={() => void move(t.id,-1)}><ArrowUp className="size-4" /></Button>
-          <Button size="icon" variant="ghost" title="Đưa mẫu xuống" aria-label={`Đưa mẫu xuống: ${t.name}`} disabled={ordering || !!busy || order.isLoading || !!order.error || methodTemplates.at(-1)?.id === t.id} onClick={() => void move(t.id,1)}><ArrowDown className="size-4" /></Button>
-        </div> : null}
+        
         <Button variant="outline" disabled={!!busy || mappings.isLoading || !!mappings.error} onClick={() => void open(t,false)}><Eye className="size-4" />Xem trước</Button>
         {canWrite ? <Button disabled={!!busy || mappings.isLoading || !!mappings.error} onClick={() => void open(t,true)}>{busy === t.id ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}Xuất Word</Button> : null}
       </li>)}</ul>}
