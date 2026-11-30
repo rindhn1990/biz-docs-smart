@@ -23,6 +23,7 @@ export const TENDER_PATHS = [
   "/thong-bao",
   "/lich-su-xuat",
   "/quy-trinh",
+  "/thong-ke",
 ];
 
 export function ModuleTabs({ className }: { className?: string }) {

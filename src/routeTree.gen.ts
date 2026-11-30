@@ -21,6 +21,7 @@ import { Route as AppQuanTriRouteImport } from './routes/_app/quan-tri'
 import { Route as AppQuyTrinhRouteImport } from './routes/_app/quy-trinh'
 import { Route as AppThanhToanRouteImport } from './routes/_app/thanh-toan'
 import { Route as AppThongBaoRouteImport } from './routes/_app/thong-bao'
+import { Route as AppThongKeRouteImport } from './routes/_app/thong-ke'
 import { Route as AppTongQuanRouteImport } from './routes/_app/tong-quan'
 import { Route as AppGoiThauIndexRouteImport } from './routes/_app/goi-thau/index'
 import { Route as AppHoSoDauThauIndexRouteImport } from './routes/_app/ho-so-dau-thau/index'
@@ -89,6 +90,11 @@ const AppThongBaoRoute = AppThongBaoRouteImport.update({
   path: '/thong-bao',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppThongKeRoute = AppThongKeRouteImport.update({
+  id: '/thong-ke',
+  path: '/thong-ke',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppTongQuanRoute = AppTongQuanRouteImport.update({
   id: '/tong-quan',
   path: '/tong-quan',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/quy-trinh': typeof AppQuyTrinhRoute
   '/thanh-toan': typeof AppThanhToanRoute
   '/thong-bao': typeof AppThongBaoRoute
+  '/thong-ke': typeof AppThongKeRoute
   '/tong-quan': typeof AppTongQuanRoute
   '/ho-so-dau-thau/$documentId': typeof AppHoSoDauThauDocumentIdRoute
   '/ho-so-dau-thau/bao-cao': typeof AppHoSoDauThauBaoCaoRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/quy-trinh': typeof AppQuyTrinhRoute
   '/thanh-toan': typeof AppThanhToanRoute
   '/thong-bao': typeof AppThongBaoRoute
+  '/thong-ke': typeof AppThongKeRoute
   '/tong-quan': typeof AppTongQuanRoute
   '/ho-so-dau-thau/$documentId': typeof AppHoSoDauThauDocumentIdRoute
   '/ho-so-dau-thau/bao-cao': typeof AppHoSoDauThauBaoCaoRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_app/quy-trinh': typeof AppQuyTrinhRoute
   '/_app/thanh-toan': typeof AppThanhToanRoute
   '/_app/thong-bao': typeof AppThongBaoRoute
+  '/_app/thong-ke': typeof AppThongKeRoute
   '/_app/tong-quan': typeof AppTongQuanRoute
   '/_app/ho-so-dau-thau/$documentId': typeof AppHoSoDauThauDocumentIdRoute
   '/_app/ho-so-dau-thau/bao-cao': typeof AppHoSoDauThauBaoCaoRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/quy-trinh'
     | '/thanh-toan'
     | '/thong-bao'
+    | '/thong-ke'
     | '/tong-quan'
     | '/ho-so-dau-thau/$documentId'
     | '/ho-so-dau-thau/bao-cao'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/quy-trinh'
     | '/thanh-toan'
     | '/thong-bao'
+    | '/thong-ke'
     | '/tong-quan'
     | '/ho-so-dau-thau/$documentId'
     | '/ho-so-dau-thau/bao-cao'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_app/quy-trinh'
     | '/_app/thanh-toan'
     | '/_app/thong-bao'
+    | '/_app/thong-ke'
     | '/_app/tong-quan'
     | '/_app/ho-so-dau-thau/$documentId'
     | '/_app/ho-so-dau-thau/bao-cao'
@@ -356,6 +368,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppThongBaoRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/thong-ke': {
+      id: '/_app/thong-ke'
+      path: '/thong-ke'
+      fullPath: '/thong-ke'
+      preLoaderRoute: typeof AppThongKeRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/tong-quan': {
       id: '/_app/tong-quan'
       path: '/tong-quan'
@@ -425,6 +444,7 @@ interface AppRouteRouteChildren {
   AppQuyTrinhRoute: typeof AppQuyTrinhRoute
   AppThanhToanRoute: typeof AppThanhToanRoute
   AppThongBaoRoute: typeof AppThongBaoRoute
+  AppThongKeRoute: typeof AppThongKeRoute
   AppTongQuanRoute: typeof AppTongQuanRoute
   AppHoSoDauThauDocumentIdRoute: typeof AppHoSoDauThauDocumentIdRoute
   AppHoSoDauThauBaoCaoRoute: typeof AppHoSoDauThauBaoCaoRoute
@@ -445,6 +465,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppQuyTrinhRoute: AppQuyTrinhRoute,
   AppThanhToanRoute: AppThanhToanRoute,
   AppThongBaoRoute: AppThongBaoRoute,
+  AppThongKeRoute: AppThongKeRoute,
   AppTongQuanRoute: AppTongQuanRoute,
   AppHoSoDauThauDocumentIdRoute: AppHoSoDauThauDocumentIdRoute,
   AppHoSoDauThauBaoCaoRoute: AppHoSoDauThauBaoCaoRoute,

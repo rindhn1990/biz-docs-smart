@@ -35,7 +35,6 @@ const lockedGroup: { title: string; items: Item[] } = {
   title: "Sắp mở rộng",
   items: [
     { label: "Văn bản – Hồ sơ", icon: ScrollText, locked: true },
-    { label: "Báo cáo – Thống kê", icon: BarChart3, locked: true },
     { label: "Quản lý tài liệu", icon: FolderOpen, locked: true },
     { label: "Cài đặt hệ thống", icon: Settings, locked: true },
   ],
@@ -55,6 +54,7 @@ const tenderGroups: { title: string; items: Item[] }[] = [
       { to: "/thanh-toan", label: "Thanh toán", icon: Receipt },
       { to: "/thong-bao", label: "Thông báo nhà thầu", icon: Megaphone },
       { to: "/lich-su-xuat", label: "Lịch sử xuất file", icon: History },
+      { to: "/thong-ke", label: "Thống kê", icon: BarChart3 },
     ],
   },
   lockedGroup,
