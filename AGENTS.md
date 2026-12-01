@@ -11,6 +11,8 @@
 
 ## Architecture decisions
 
+- Tender statistics use paged RLS browser reads and browser-safe aggregation; Excel exports the filtered rows and formula totals so large datasets are not silently truncated.
+
 - app_TMDT exposes only tender/procurement workflows; employee contracts and salary notifications belong to the separate HR project, while existing HR data remains untouched when those app features are removed.
 
 - Word input fields follow the tender's ordered template list then region sort_order, deduplicating shared sources; per-tender in-memory snapshot history handles typing undo/redo without writing until save and resets on discard/reset or a different loaded snapshot.
