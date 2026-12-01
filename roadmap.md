@@ -5,6 +5,8 @@ Nguyên tắc: không sửa code khi chưa chốt hạng mục; ưu tiên module
 
 ## Trạng thái hiện tại (đã có)
 
+- [ ] 01/12: thống kê đã thanh toán/còn lại theo gói, loại hợp đồng, nhà thầu không trúng và lý do nhập ở Dữ liệu chung; kiểm thử và xuất Excel.
+
 - [x] 30/11: thống kê theo năm/hình thức, giá trị và nhà thầu trúng; Excel hai trang tổng hợp/chi tiết đúng bộ lọc; 224 kiểm thử đạt, tải Excel qua UI đạt, 6 công thức không lỗi và tổng tiền đối chiếu đúng dữ liệu thật. Không thay dữ liệu.
 
 - [ ] 29/11: kiểm chứng ĐỢT 1/2 trước; nối mọi đường ghi vùng, sửa hàng loạt từ từng mẫu, kiểm thử 14 vùng và UI chỉ đọc; không sửa bốn tệp Word được bảo vệ.

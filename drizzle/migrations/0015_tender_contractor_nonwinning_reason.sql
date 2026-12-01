@@ -1,0 +1,2 @@
+ALTER TABLE public.tender_contractors ADD COLUMN nonwinning_reason text;
+COMMENT ON COLUMN public.tender_contractors.nonwinning_reason IS 'Reason this bidder was not selected for this tender, edited in shared tender data. Existing access policies apply.';
