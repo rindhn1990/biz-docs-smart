@@ -5,7 +5,8 @@ Nguyên tắc: không sửa code khi chưa chốt hạng mục; ưu tiên module
 
 ## Trạng thái hiện tại (đã có)
 
-- [ ] 01/12: thống kê đã thanh toán/còn lại theo gói, loại hợp đồng, nhà thầu không trúng và lý do nhập ở Dữ liệu chung; kiểm thử và xuất Excel.
+- [x] 01/12: bổ sung thống kê đã thanh toán/còn lại theo tổng hợp đồng từng gói, loại hợp đồng và nhà thầu không trúng/lý do; nhập lý do trong Dữ liệu chung, lưu/không lưu cùng biểu mẫu; 229 kiểm thử đạt, xem dữ liệu thật và tải Excel 14 cột/12 công thức đạt, build OK; không sửa dữ liệu thật.
+- [ ] 01/12: kiểm chứng nhập/lưu và đọc lại lý do qua giao diện; phiên hiện tại chỉ xem nên chưa thể thử lưu.
 
 - [x] 30/11: thống kê theo năm/hình thức, giá trị và nhà thầu trúng; Excel hai trang tổng hợp/chi tiết đúng bộ lọc; 224 kiểm thử đạt, tải Excel qua UI đạt, 6 công thức không lỗi và tổng tiền đối chiếu đúng dữ liệu thật. Không thay dữ liệu.
 

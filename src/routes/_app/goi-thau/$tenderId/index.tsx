@@ -33,6 +33,7 @@ import { loadTenderSharedValues } from '@/lib/tender-shared';
 import { UnsavedDataGuard, type LeaveCheck } from '@/components/UnsavedDataGuard';
 import { hasUnsavedValues } from '@/lib/unsaved-values';
 import { useInputHistory } from '@/hooks/useInputHistory';
+import { nonwinningBidders } from '@/lib/tender-stats';
 
 export const Route = createFileRoute("/_app/goi-thau/$tenderId/")({
   head: () => ({
@@ -498,7 +499,9 @@ function DataCenter({
   const { values, setValues, loadValues, resetValues, undo, redo, canUndo, canRedo } = useInputHistory();
   const [saving, setSaving] = useState(false);
   const [savedValues, setSavedValues] = useState<Record<string, string>>({});
-  const dirty = hasUnsavedValues(values, savedValues);
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [savedReasons, setSavedReasons] = useState<Record<string, string>>({});
+  const dirty = hasUnsavedValues(values, savedValues) || hasUnsavedValues(reasons, savedReasons);
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
   const saveLock = useRef(false);
@@ -549,10 +552,19 @@ function DataCenter({
     }
   }, [row.data, loadValues]);
 
+  const unsuccessful = nonwinningBidders(links.data ?? []);
+  useEffect(() => {
+    if (!links.data || dirtyRef.current) return;
+    const next = Object.fromEntries(nonwinningBidders(links.data).map(l => [l.id, l.nonwinning_reason ?? ""]));
+    setReasons(next);
+    setSavedReasons(next);
+  }, [links.data]);
+
   async function save() {
     if (!canWrite || saveLock.current) return false;
     saveLock.current = true;
     const snapshot = { ...values };
+    const reasonSnapshot = { ...reasons };
     setSaving(true);
     try {
     const { error } = await supabase.from("tender_data").upsert(
@@ -567,9 +579,23 @@ function DataCenter({
       toast.error("Không lưu được dữ liệu", { description: error.message });
       return false;
     }
+    for (const link of unsuccessful) {
+      const next = reasonSnapshot[link.id] ?? "";
+      if (next === (savedReasons[link.id] ?? "")) continue;
+      const result = await supabase.from("tender_contractors")
+        .update({ nonwinning_reason: next, updated_by: user?.id ?? null })
+        .eq("id", link.id).eq("tender_id", tenderId).eq("role", "bid").select("id");
+      if (result.error || !result.data?.length) {
+        toast.error("Không lưu được lý do không trúng thầu", { description: result.error?.message ?? "Nhà thầu đã thay đổi, vui lòng tải lại." });
+        return false;
+      }
+    }
     toast.success("Đã lưu dữ liệu chung");
     setSavedValues(snapshot);
+    setSavedReasons(reasonSnapshot);
     void queryClient.invalidateQueries({ queryKey: ["tender_data"] });
+    void queryClient.invalidateQueries({ queryKey: ["tender_contractors", tenderId] });
+    void queryClient.invalidateQueries({ queryKey: ["tender_stats"] });
     // Trường dùng chung đã được CSDL đồng bộ sang gói thầu và các hồ sơ.
     for (const key of ["tender_case", "tender_cases", "tenders", "documents", "document_fields"])
       void queryClient.invalidateQueries({ queryKey: [key] });
@@ -623,7 +649,7 @@ function DataCenter({
 
   return (
     <div className="space-y-4">
-      <UnsavedDataGuard dirty={dirty} saving={saving} onSave={save} onDiscard={() => resetValues({ ...savedValues })} registerLeaveCheck={registerLeaveCheck} />
+      <UnsavedDataGuard dirty={dirty} saving={saving} onSave={save} onDiscard={() => { resetValues({ ...savedValues }); setReasons({ ...savedReasons }); }} registerLeaveCheck={registerLeaveCheck} />
       <div onKeyDownCapture={event => {
         if (!canWrite || saving || row.isLoading || row.error || event.nativeEvent.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
         if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
@@ -694,6 +720,13 @@ function DataCenter({
         </section>
       ))}
 
+      <section className="panel">
+        <header className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Nhà thầu không trúng thầu</h2></header>
+        {links.error ? <p className="p-4 text-destructive">Không tải được danh sách nhà thầu.</p> : links.isLoading ? <p className="p-4 text-muted-foreground">Đang tải…</p> : unsuccessful.length ? <div className="divide-y divide-border">{unsuccessful.map(l => <label key={l.id} className="grid gap-2 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <span className="text-sm font-medium">{l.contractors?.name ?? "Nhà thầu"}</span>
+          <span><span className="mb-1 block text-xs text-muted-foreground">Lý do không trúng thầu</span><textarea aria-label={`Lý do không trúng thầu: ${l.contractors?.name ?? l.id}`} rows={2} value={reasons[l.id] ?? l.nonwinning_reason ?? ""} readOnly={!canWrite || saving || row.isLoading || !!row.error} onChange={e => setReasons(prev => ({ ...prev, [l.id]: e.target.value }))} className="input w-full resize-y read-only:bg-muted" /></span>
+        </label>)}</div> : <p className="p-4 text-sm text-muted-foreground">Chưa có nhà thầu dự thầu không trúng.</p>}
+      </section>
       <TenderSignerDirectory values={values} onChange={setValues} canWrite={canWrite && !row.isLoading && !row.error} isAdmin={isAdmin} />
       <TenderCenterWord key={method ?? 'unclassified'} tenderId={tenderId} method={method} values={values} onChange={(key,value) => setValues(prev => ({...prev,[key]:value}))} onSave={save} canWrite={canWrite && !row.isLoading && !row.error} excludedKeys={[...DATA_CENTER_GROUPS.flatMap(g => g.fields.map(f => f.key)), ...SIGNER_FIELDS.map(f => f.key)]} />
       </div>
