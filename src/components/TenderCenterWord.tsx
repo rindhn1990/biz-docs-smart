@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Eye, Loader2, GripVertical, RotateCcw } from 'lucide-react';
+import { Download, Eye, Loader2, GripVertical, RotateCcw, Plus, Trash2, FolderOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,7 +17,6 @@ import { recordExport } from '@/lib/export-history';
 import { orderedTenderTemplates } from '@/lib/tender-controls';
 import { ConfirmDelete } from '@/components/ConfirmDelete';
 import { normKey } from '@/lib/template-values';
-import { reorderWordFields } from '@/lib/region-directory';
 import { centerFieldUsage } from '@/lib/region-sync-values';
 
 export function useTenderCenterMappings() {
@@ -44,9 +43,15 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
   const [fieldOrdering, setFieldOrdering] = useState(false);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const fieldOrder = useQuery({queryKey:['tender_center_field_order',method],enabled:!!method,queryFn:async()=>{
-    const result=await supabase.from('tender_center_field_order').select('method,field_key,sort_order').eq('method',method ?? '');
+    const result=await supabase.from('tender_center_field_order').select('method,field_key,sort_order,group_id').eq('method',method ?? '');
     if(result.error) throw result.error; return result.data ?? [];
   }});
+  const groups = useQuery({queryKey:['tender_center_field_group',method],enabled:!!method,queryFn:async()=>{
+    const result=await supabase.from('tender_center_field_group').select('id,name,sort_order').eq('method',method ?? '').order('sort_order').order('created_at');
+    if(result.error) throw result.error; return result.data ?? [];
+  }});
+  const [newGroup, setNewGroup] = useState('');
+  const [dragGroupId, setDragGroupId] = useState<string | null>(null);
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); }, []);
   const [preview, setPreview] = useState<{ templateId: string; title: string; fileName: string; source: ArrayBuffer; style: DelimiterStyle; data: Record<string, string> } | null>(null);
@@ -83,16 +88,38 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
   const allFields = sortCenterFields(allDefaultFields,fieldOrder.data ?? [],method);
   const visibleKeys = new Set(centerFields(selectedMappings,mappings.data?.inherited ?? new Map(),KHLCNT_FIELDS).map(f=>normKey(f.key)));
   const fields = allFields.filter(f=>visibleKeys.has(normKey(f.key)));
-  async function moveField(key: string, target: string) {
+  const groupOf = new Map((fieldOrder.data ?? []).map(r=>[normKey(r.field_key), r.group_id as string | null]));
+  async function moveField(key: string, target: string | null, groupId: string | null) {
     if(!canWrite || !method || fieldOrdering || fieldOrder.isLoading || fieldOrder.error || key===target) return;
-    const next=reorderWordFields(allFields.map(f=>f.key),fields.map(f=>f.key),key,target);
+    const keys=allFields.map(f=>f.key).filter(k=>k!==key);
+    const groupMap=new Map(allFields.map(f=>[f.key, groupOf.get(normKey(f.key)) ?? null]));
+    groupMap.set(key,groupId);
+    let at=target?keys.indexOf(target):-1;
+    if(at<0){ const last=keys.map((k,i)=>[k,i] as const).filter(([k])=>groupMap.get(k)===groupId).pop(); at=last?last[1]+1:keys.length; }
+    keys.splice(at,0,key);
     setFieldOrdering(true);
     try {
-      const result=await supabase.from('tender_center_field_order').upsert(centerOrderRows(method,next,user?.id ?? null),{onConflict:'method,field_key'});
+      const rows=centerOrderRows(method,keys,user?.id ?? null).map(r=>({...r,group_id:groupMap.get(r.field_key) ?? null}));
+      const result=await supabase.from('tender_center_field_order').upsert(rows,{onConflict:'method,field_key'});
       if(result.error) throw result.error;
       await queryClient.invalidateQueries({queryKey:['tender_center_field_order',method]});
-      toast.success('Đã lưu thứ tự trường theo hình thức');
-    }catch(e){toast.error('Không lưu được thứ tự trường',{description:(e as Error).message});}finally{setFieldOrdering(false);setDragKey(null);}
+    }catch(e){toast.error('Không lưu được vị trí trường',{description:(e as Error).message});}finally{setFieldOrdering(false);setDragKey(null);}
+  }
+  async function groupAction(run: () => PromiseLike<{ error: { message: string } | null }>, ok?: string) {
+    const result=await run(); if(result.error){toast.error('Không lưu được đầu mục',{description:result.error.message});return;}
+    await queryClient.invalidateQueries({queryKey:['tender_center_field_group',method]});
+    await queryClient.invalidateQueries({queryKey:['tender_center_field_order',method]});
+    if(ok) toast.success(ok);
+  }
+  async function addGroup() {
+    const name=newGroup.trim(); if(!name||!method||!canWrite) return;
+    await groupAction(()=>supabase.from('tender_center_field_group').insert({method,name,sort_order:(groups.data?.length ?? 0)+1}),'Đã thêm đầu mục');
+    setNewGroup('');
+  }
+  async function moveGroup(id: string, targetId: string) {
+    const list=[...(groups.data ?? [])]; const from=list.findIndex(g=>g.id===id); const to=list.findIndex(g=>g.id===targetId);
+    if(from<0||to<0||from===to||!method) return; const [g]=list.splice(from,1); if(!g) return; list.splice(to,0,g);
+    await groupAction(()=>supabase.from('tender_center_field_group').upsert(list.map((x,i)=>({id:x.id,method,name:x.name,sort_order:i+1}))));
   }
   async function resetFieldOrder() {
     if(!method || !canWrite || fieldOrdering) return;setFieldOrdering(true);
@@ -137,13 +164,31 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
       {!templates.isLoading && !templates.error && methodTemplates.length === 0 ? <p className="px-4 pt-3 text-sm text-muted-foreground">{method ? 'Chưa có mẫu Word cho hình thức này.' : 'Gói thầu chưa chọn hình thức lựa chọn nhà thầu.'}</p> : null}
       {fieldOrder.error ? <p className="p-4 text-sm text-destructive">Không tải được thứ tự trường.</p> : null}
       {mappings.error ? <p className="p-4 text-sm text-destructive">Không tải được trường dữ liệu từ mẫu.</p> : mappings.isLoading ? <Loader2 className="m-4 size-4 animate-spin" /> :
-        <div className="grid gap-3 p-4 md:grid-cols-2">{fields.map((f,index) => { const usage = centerFieldUsage(f.key, selectedMappings, mappings.data?.inherited ?? new Map(), now); return <div key={f.key} data-field-key={f.key} onDragOver={e=>{if(canWrite&&dragKey)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragKey)void moveField(dragKey,f.key);}}>
-          {canWrite?<div className="mb-1 flex items-center gap-1"><Button variant="ghost" size="icon" className="size-7 cursor-grab" title="Kéo để đổi thứ tự" aria-label={`Kéo trường ${f.label}`} draggable={!fieldOrdering&&!fieldOrder.isLoading&&!fieldOrder.error} disabled={fieldOrdering||fieldOrder.isLoading||!!fieldOrder.error} onDragStart={e=>{setDragKey(f.key);e.dataTransfer.setData('text/plain',f.key);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragKey(null)}><GripVertical className="size-4"/></Button></div>:null}
+        <div className="space-y-4 p-4">
+        {canWrite && method ? <div className="flex gap-2"><input className="input flex-1" placeholder="Tên đầu mục lớn, ví dụ: 1. Kế hoạch lựa chọn nhà thầu" value={newGroup} onChange={e=>setNewGroup(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void addGroup();}}}/><Button variant="outline" disabled={!newGroup.trim()} onClick={()=>void addGroup()}><Plus className="size-4"/>Thêm đầu mục</Button></div> : null}
+        {canWrite ? <p className="text-xs text-muted-foreground">Giữ và kéo ô dữ liệu để đổi vị trí hoặc thả vào đầu mục.</p> : null}
+        {[...(groups.data ?? []).map(g=>({id:g.id as string|null,name:g.name})), {id:null,name:(groups.data?.length ? 'Chưa phân đầu mục' : '')}].map(group => {
+          const groupFields=fields.filter(f=>{const g=groupOf.get(normKey(f.key)) ?? null;const eff=g&&(groups.data ?? []).some(x=>x.id===g)?g:null;return eff===group.id;});
+          if(group.id===null && groupFields.length===0 && groups.data?.length) return null;
+          return <div key={group.id ?? 'none'} className={group.id || groups.data?.length ? 'rounded-lg border border-border' : ''} onDragOver={e=>{if(canWrite&&(dragKey||dragGroupId))e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragKey)void moveField(dragKey,null,group.id);else if(dragGroupId&&group.id)void moveGroup(dragGroupId,group.id);setDragGroupId(null);}}>
+            {group.name ? <div className={`flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2 ${canWrite&&group.id?'cursor-grab':''}`} draggable={canWrite&&!!group.id} onDragStart={e=>{if(!group.id)return;setDragGroupId(group.id);e.dataTransfer.setData('text/plain',group.id);}} onDragEnd={()=>setDragGroupId(null)}>
+              <FolderOpen className="size-4 text-muted-foreground"/>
+              {canWrite&&group.id ? <input className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-hidden" defaultValue={group.name} aria-label="Tên đầu mục" onBlur={e=>{const v=e.target.value.trim();if(v&&v!==group.name&&group.id)void groupAction(()=>supabase.from('tender_center_field_group').update({name:v}).eq('id',group.id as string));}}/> : <span className="flex-1 text-sm font-semibold">{group.name}</span>}
+              <span className="text-xs text-muted-foreground">{groupFields.length} trường</span>
+              {canWrite&&group.id ? <ConfirmDelete title="Xóa đầu mục?" description="Các trường trong đầu mục chuyển về Chưa phân đầu mục. Không đổi giá trị đã nhập." onConfirm={()=>groupAction(()=>supabase.from('tender_center_field_group').delete().eq('id',group.id as string),'Đã xóa đầu mục')}><Button variant="ghost" size="icon" className="size-7" aria-label={`Xóa đầu mục ${group.name}`}><Trash2 className="size-4"/></Button></ConfirmDelete> : null}
+            </div> : null}
+            <div className={`grid min-h-12 gap-3 md:grid-cols-2 ${group.name?'p-3':''}`}>
+            {groupFields.length===0 ? <p className="text-xs text-muted-foreground md:col-span-2">Kéo ô dữ liệu vào đây.</p> : null}
+            {groupFields.map(f => { const usage = centerFieldUsage(f.key, selectedMappings, mappings.data?.inherited ?? new Map(), now); const can=canWrite&&!fieldOrdering&&!fieldOrder.isLoading&&!fieldOrder.error; return <div key={f.key} data-field-key={f.key} draggable={can} title={can?'Giữ và kéo để di chuyển':undefined}
+              className={`rounded-md border border-transparent p-2 transition-colors ${can?'cursor-grab hover:border-border hover:bg-muted/30 active:cursor-grabbing':''} ${dragKey===f.key?'opacity-40':''}`}
+              onDragStart={e=>{if((e.target as HTMLElement).closest('input,textarea,select,summary')){e.preventDefault();return;}e.stopPropagation();setDragKey(f.key);e.dataTransfer.setData('text/plain',f.key);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragKey(null)}
+              onDragOver={e=>{if(canWrite&&dragKey)e.preventDefault();}} onDrop={e=>{e.preventDefault();e.stopPropagation();if(dragKey)void moveField(dragKey,f.key,group.id);}}>
           <label><span className="mb-1 block text-xs font-medium text-muted-foreground">{f.label} {usage.isNew ? <span className="ml-1 text-primary">Mới</span> : null}</span>
           {isDateField(f.key, f.label) ? <DateField value={values[f.key] ?? ''} readOnly={!canWrite} onChange={v => onChange(f.key, v)} /> :
             <input className="input" value={values[f.key] ?? ''} readOnly={!canWrite} onChange={e => onChange(f.key,e.target.value)} />}
           </label><details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Dùng ở {usage.symbols} ký hiệu / {usage.templates} mẫu</summary><ul className="mt-1 space-y-1">{usage.rows.map((r,i) => <li key={`${r.template_id}:${r.placeholder}:${i}`}>{r.placeholder} → {r.source_field || f.key} · {r.label} – {methodTemplates.find(t=>t.id===r.template_id)?.name}</li>)}</ul></details>
-        </div>; })}</div>}
+        </div>; })}</div></div>; })}
+        </div>}
     </section>
     <section className="panel">
       <header className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Xuất Word theo gói thầu</h2></header>
