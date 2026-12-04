@@ -1703,6 +1703,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          is_nonwinning: boolean
           nonwinning_reason: string | null
           notes: string | null
           price: number | null
@@ -1719,6 +1720,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          is_nonwinning?: boolean
           nonwinning_reason?: string | null
           notes?: string | null
           price?: number | null
@@ -1734,6 +1736,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          is_nonwinning?: boolean
           nonwinning_reason?: string | null
           notes?: string | null
           price?: number | null

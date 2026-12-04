@@ -6,7 +6,7 @@ export type StatsTender = {
   package_value: number | null; won_value: number | null;
   issue_date: string | null; open_date: string | null; result_date: string | null; created_at: string;
 };
-export type StatsLink = { tender_id: string; role: string; price: number | null; contractor_name: string | null; contractor_id?: string; nonwinning_reason?: string | null };
+export type StatsLink = { tender_id: string; role: string; price: number | null; contractor_name: string | null; contractor_id?: string; nonwinning_reason?: string | null; is_nonwinning?: boolean | null };
 export type StatsContract = SummaryContract & { tender_id: string | null };
 export type StatsShared = { tender_id: string; data: unknown };
 export type StatsRow = {
@@ -16,10 +16,15 @@ export type StatsRow = {
   nonwinners: { name: string; reason: string }[];
 };
 
-/** Only bidders are unsuccessful candidates; a winner's earlier bid is not a loss. */
-export function nonwinningBidders<T extends { tender_id: string; contractor_id?: string; role: string }>(links: T[]): T[] {
+/** Only participating bidders can be picked; a winner's earlier bid is not a loss. */
+export function nonwinningCandidates<T extends { tender_id: string; contractor_id?: string; role: string }>(links: T[]): T[] {
   const winners = new Set(links.filter(l => l.role === "winner" && l.contractor_id).map(l => `${l.tender_id}|${l.contractor_id}`));
   return links.filter(l => l.role === "bid" && !(l.contractor_id && winners.has(`${l.tender_id}|${l.contractor_id}`)));
+}
+
+/** Unsuccessful bidders are only those the user explicitly picked from the participants. */
+export function nonwinningBidders<T extends { tender_id: string; contractor_id?: string; role: string; is_nonwinning?: boolean | null }>(links: T[]): T[] {
+  return nonwinningCandidates(links).filter(l => l.is_nonwinning === true);
 }
 
 export function statsContractType(data: unknown): string {

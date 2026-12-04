@@ -1,0 +1,2 @@
+ALTER TABLE public.tender_contractors ADD COLUMN IF NOT EXISTS is_nonwinning boolean NOT NULL DEFAULT false;
+UPDATE public.tender_contractors SET is_nonwinning = true WHERE role = 'bid' AND coalesce(btrim(nonwinning_reason), '') <> '';

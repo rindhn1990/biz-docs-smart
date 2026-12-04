@@ -12,7 +12,7 @@
 ## Architecture decisions
 
 - Tender statistics use paged RLS browser reads and browser-safe aggregation; Excel exports the filtered rows and formula totals so large datasets are not silently truncated.
-- Tender statistics reuse payment-summary for paid installments and contract balances; unsuccessful bidders exclude quote-only links and winners, with per-link reasons saved from the shared-data form under its save/discard guard.
+- Tender statistics reuse payment-summary for paid installments and contract balances; unsuccessful bidders are only explicitly picked participants (is_nonwinning), with per-link reasons saved from the shared-data form under its save/discard guard.
 
 - app_TMDT exposes only tender/procurement workflows; employee contracts and salary notifications belong to the separate HR project, while existing HR data remains untouched when those app features are removed.
 
@@ -22,7 +22,7 @@
 
 - The region directory groups normalized symbols within explicit method/module scope; metadata-only group edits use a version-checked atomic RPC, while deletion removes only one mapping and never edits Word bytes.
 - Tender region synchronization uses region-sync with browser-safe resolution/planning helpers; it adds only missing effective keys to method-matched linked documents, and field provenance follows the same source resolution as centerFields.
-- Region synchronization orchestration uses injected read/insert adapters; atomic metadata RPC tests run the migration in isolated PostgreSQL so verification cannot mutate live records.
+- Region sync uses injected adapters; atomic RPC tests run in isolated PostgreSQL to avoid mutating live data.
 - Tender export order persists separately per tender; module-filtered suggestions never query other modules, and selecting a shared signer copies signer/authorization fields into the tender JSON snapshot so directory edits cannot silently change other tenders.
 
 - Tender export resolves verified Word aliases in a browser-safe helper, reads only the selected tender's shared data plus its selected document, and records tender linkage; explicit empty document values and template examples must not become fallback data.

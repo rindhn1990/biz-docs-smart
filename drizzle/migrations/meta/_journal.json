@@ -120,6 +120,13 @@
       "when": 1796284358179,
       "tag": "0016_tender_center_field_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796378849094,
+      "tag": "0017_tender_contractors_nonwinning_flag",
+      "breakpoints": true
     }
   ]
 }

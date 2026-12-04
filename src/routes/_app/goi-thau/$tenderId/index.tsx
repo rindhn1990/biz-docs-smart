@@ -33,7 +33,7 @@ import { loadTenderSharedValues } from '@/lib/tender-shared';
 import { UnsavedDataGuard, type LeaveCheck } from '@/components/UnsavedDataGuard';
 import { hasUnsavedValues } from '@/lib/unsaved-values';
 import { useInputHistory } from '@/hooks/useInputHistory';
-import { nonwinningBidders } from '@/lib/tender-stats';
+import { nonwinningBidders, nonwinningCandidates } from '@/lib/tender-stats';
 
 export const Route = createFileRoute("/_app/goi-thau/$tenderId/")({
   head: () => ({
@@ -501,7 +501,7 @@ function DataCenter({
   const [savedValues, setSavedValues] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [savedReasons, setSavedReasons] = useState<Record<string, string>>({});
-  const dirty = hasUnsavedValues(values, savedValues) || hasUnsavedValues(reasons, savedReasons);
+  const dirty = hasUnsavedValues(values, savedValues) || hasUnsavedValues(reasons, savedReasons) || Object.keys(reasons).sort().join() !== Object.keys(savedReasons).sort().join();
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
   const saveLock = useRef(false);
@@ -552,7 +552,8 @@ function DataCenter({
     }
   }, [row.data, loadValues]);
 
-  const unsuccessful = nonwinningBidders(links.data ?? []);
+  // Participants are candidates; only explicitly picked ones are unsuccessful (reasons map holds picked ids).
+  const candidates = nonwinningCandidates(links.data ?? []);
   useEffect(() => {
     if (!links.data || dirtyRef.current) return;
     const next = Object.fromEntries(nonwinningBidders(links.data).map(l => [l.id, l.nonwinning_reason ?? ""]));
@@ -579,11 +580,12 @@ function DataCenter({
       toast.error("Không lưu được dữ liệu", { description: error.message });
       return false;
     }
-    for (const link of unsuccessful) {
+    for (const link of candidates) {
+      const picked = Object.hasOwn(reasonSnapshot, link.id);
       const next = reasonSnapshot[link.id] ?? "";
-      if (next === (savedReasons[link.id] ?? "")) continue;
+      if (picked === Object.hasOwn(savedReasons, link.id) && next === (savedReasons[link.id] ?? "")) continue;
       const result = await supabase.from("tender_contractors")
-        .update({ nonwinning_reason: next, updated_by: user?.id ?? null })
+        .update({ is_nonwinning: picked, nonwinning_reason: picked ? next : null, updated_by: user?.id ?? null })
         .eq("id", link.id).eq("tender_id", tenderId).eq("role", "bid").select("id");
       if (result.error || !result.data?.length) {
         toast.error("Không lưu được lý do không trúng thầu", { description: result.error?.message ?? "Nhà thầu đã thay đổi, vui lòng tải lại." });
@@ -722,10 +724,18 @@ function DataCenter({
 
       <section className="panel">
         <header className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Nhà thầu không trúng thầu</h2></header>
-        {links.error ? <p className="p-4 text-destructive">Không tải được danh sách nhà thầu.</p> : links.isLoading ? <p className="p-4 text-muted-foreground">Đang tải…</p> : unsuccessful.length ? <div className="divide-y divide-border">{unsuccessful.map(l => <label key={l.id} className="grid gap-2 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <span className="text-sm font-medium">{l.contractors?.name ?? "Nhà thầu"}</span>
-          <span><span className="mb-1 block text-xs text-muted-foreground">Lý do không trúng thầu</span><textarea aria-label={`Lý do không trúng thầu: ${l.contractors?.name ?? l.id}`} rows={2} value={reasons[l.id] ?? l.nonwinning_reason ?? ""} readOnly={!canWrite || saving || row.isLoading || !!row.error} onChange={e => setReasons(prev => ({ ...prev, [l.id]: e.target.value }))} className="input w-full resize-y read-only:bg-muted" /></span>
-        </label>)}</div> : <p className="p-4 text-sm text-muted-foreground">Chưa có nhà thầu dự thầu không trúng.</p>}
+        {links.error ? <p className="p-4 text-destructive">Không tải được danh sách nhà thầu.</p> : links.isLoading ? <p className="p-4 text-muted-foreground">Đang tải…</p> : !candidates.length ? <p className="p-4 text-sm text-muted-foreground">Chưa có nhà thầu tham dự (nộp chào giá / hồ sơ dự thầu) để chọn.</p> : <div className="divide-y divide-border">
+          {candidates.filter(l => Object.hasOwn(reasons, l.id)).map(l => <div key={l.id} className="grid gap-2 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] md:items-start">
+            <span className="min-w-0 text-sm font-medium">{l.contractors?.name ?? "Nhà thầu"}</span>
+            <label><span className="mb-1 block text-xs text-muted-foreground">Lý do không trúng thầu</span><textarea aria-label={`Lý do không trúng thầu: ${l.contractors?.name ?? l.id}`} rows={2} value={reasons[l.id] ?? ""} readOnly={!canWrite || saving || row.isLoading || !!row.error} onChange={e => setReasons(prev => ({ ...prev, [l.id]: e.target.value }))} className="input w-full resize-y read-only:bg-muted" /></label>
+            {canWrite && <button type="button" className="rounded-md px-2 py-1 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50" disabled={saving || row.isLoading || !!row.error} onClick={() => setReasons(prev => { const n = { ...prev }; delete n[l.id]; return n; })}>Bỏ chọn</button>}
+          </div>)}
+          {canWrite && candidates.some(l => !Object.hasOwn(reasons, l.id)) && <div className="p-4"><select aria-label="Chọn nhà thầu không trúng thầu" className="input w-full md:w-96" value="" disabled={saving || row.isLoading || !!row.error} onChange={e => { const id = e.target.value; if (id) setReasons(prev => ({ ...prev, [id]: "" })); }}>
+            <option value="">+ Chọn từ danh sách nhà thầu tham dự…</option>
+            {candidates.filter(l => !Object.hasOwn(reasons, l.id)).map(l => <option key={l.id} value={l.id}>{l.contractors?.name ?? "Nhà thầu"}</option>)}
+          </select></div>}
+          {!candidates.some(l => Object.hasOwn(reasons, l.id)) && !canWrite && <p className="p-4 text-sm text-muted-foreground">Chưa chọn nhà thầu không trúng thầu.</p>}
+        </div>}
       </section>
       <TenderSignerDirectory values={values} onChange={setValues} canWrite={canWrite && !row.isLoading && !row.error} isAdmin={isAdmin} />
       <TenderCenterWord key={method ?? 'unclassified'} tenderId={tenderId} method={method} values={values} onChange={(key,value) => setValues(prev => ({...prev,[key]:value}))} onSave={save} canWrite={canWrite && !row.isLoading && !row.error} excludedKeys={[...DATA_CENTER_GROUPS.flatMap(g => g.fields.map(f => f.key)), ...SIGNER_FIELDS.map(f => f.key)]} />
