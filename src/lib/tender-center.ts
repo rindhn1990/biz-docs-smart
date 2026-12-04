@@ -60,3 +60,27 @@ export function sortCenterFields<T extends { key: string }>(fields: readonly T[]
 export function centerOrderRows(method: string, keys: readonly string[], userId: string | null) {
   return [...new Set(keys.map(normKey))].map((field_key,index)=>({method,field_key,sort_order:index+1,updated_by:userId}));
 }
+
+/** Move one field and persist group membership using the same normalized keys as the order rows. */
+export function centerMoveOrder(
+  method: string,
+  fields: readonly { key: string }[],
+  existing: readonly { field_key: string; group_id?: string | null }[],
+  key: string,
+  target: string | null,
+  groupId: string | null,
+  userId: string | null,
+) {
+  const keys = fields.map(field => field.key).filter(fieldKey => normKey(fieldKey) !== normKey(key));
+  const savedGroups = new Map(existing.map(row => [normKey(row.field_key), row.group_id ?? null]));
+  const groups = new Map(fields.map(field => [normKey(field.key), savedGroups.get(normKey(field.key)) ?? null]));
+  groups.set(normKey(key), groupId);
+  let at = target ? keys.findIndex(fieldKey => normKey(fieldKey) === normKey(target)) : -1;
+  if (at < 0) {
+    const last = keys.map((fieldKey, index) => [fieldKey, index] as const)
+      .filter(([fieldKey]) => groups.get(normKey(fieldKey)) === groupId).pop();
+    at = last ? last[1] + 1 : keys.length;
+  }
+  keys.splice(at, 0, key);
+  return centerOrderRows(method, keys, userId).map(row => ({ ...row, group_id: groups.get(row.field_key) ?? null }));
+}

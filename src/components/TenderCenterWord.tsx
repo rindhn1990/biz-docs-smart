@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { DateField, isDateField } from '@/components/DateField';
 import { DocxPreviewDialog } from '@/components/DocxPreviewDialog';
 import { KHLCNT_FIELDS } from '@/lib/khlcnt';
-import { centerFields, centerExportValues, centerTemplatesForMethod, orderCenterMappings, sortCenterFields, centerOrderRows } from '@/lib/tender-center';
+import { centerFields, centerExportValues, centerTemplatesForMethod, orderCenterMappings, sortCenterFields, centerMoveOrder } from '@/lib/tender-center';
 import { methodLabel } from '@/lib/methods';
 import { tenderMappings } from '@/lib/tender-template-data';
 import { fillMappings, loadInheritedSources } from '@/lib/template-resolve';
@@ -91,15 +91,9 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
   const groupOf = new Map((fieldOrder.data ?? []).map(r=>[normKey(r.field_key), r.group_id as string | null]));
   async function moveField(key: string, target: string | null, groupId: string | null) {
     if(!canWrite || !method || fieldOrdering || fieldOrder.isLoading || fieldOrder.error || key===target) return;
-    const keys=allFields.map(f=>f.key).filter(k=>k!==key);
-    const groupMap=new Map(allFields.map(f=>[f.key, groupOf.get(normKey(f.key)) ?? null]));
-    groupMap.set(key,groupId);
-    let at=target?keys.indexOf(target):-1;
-    if(at<0){ const last=keys.map((k,i)=>[k,i] as const).filter(([k])=>groupMap.get(k)===groupId).pop(); at=last?last[1]+1:keys.length; }
-    keys.splice(at,0,key);
     setFieldOrdering(true);
     try {
-      const rows=centerOrderRows(method,keys,user?.id ?? null).map(r=>({...r,group_id:groupMap.get(r.field_key) ?? null}));
+      const rows=centerMoveOrder(method,allFields,fieldOrder.data ?? [],key,target,groupId,user?.id ?? null);
       const result=await supabase.from('tender_center_field_order').upsert(rows,{onConflict:'method,field_key'});
       if(result.error) throw result.error;
       await queryClient.invalidateQueries({queryKey:['tender_center_field_order',method]});
