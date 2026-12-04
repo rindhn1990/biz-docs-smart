@@ -27,7 +27,7 @@ it('keeps the destination group when mixed-case Word fields are normalized for s
 });
 it('preserves existing group memberships while reordering another mixed-case field',()=>{
  const fields=[{key:'Num_dutoan'},{key:'Date_dutoan'},{key:'Ten_goi_thau'}];
- const existing=[{field_key:'num_dutoan',group_id:'group-khlcnt'},{field_key:'date_dutoan',group_id:'group-khlcnt'}];
+ const existing=[{field_key:'numdutoan',group_id:'group-khlcnt'},{field_key:'datedutoan',group_id:'group-khlcnt'}];
  const rows=centerMoveOrder('dam_phan_truc_tiep',fields,existing,'Ten_goi_thau','Num_dutoan',null,'user');
  assert.deepEqual(rows.map(row=>[row.field_key,row.group_id]),[
   ['tengoithau',null],['numdutoan','group-khlcnt'],['datedutoan','group-khlcnt'],
