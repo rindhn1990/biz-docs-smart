@@ -5,6 +5,9 @@ Nguyên tắc: không sửa code khi chưa chốt hạng mục; ưu tiên module
 
 ## Trạng thái hiện tại (đã có)
 
+- [x] 06/12: tiếp tục kiểm chứng các phần đã triển khai; tsgo sạch, 232/232 kiểm thử đạt. UI viewer xác nhận đầu mục Kế hoạch lựa chọn nhà thầu có 5 trường, 31 trường Word và nhãn nguồn; danh mục Đàm phán trực tiếp gộp còn 40 ký hiệu, tìm đúng Ban_Chuyen_mon/Date_totrinh_KQ và lọc 8 nhóm lệch; gói chưa chọn nhà thầu không trúng không tự điền; thống kê có cột không trúng/lý do. Không ghi hay xoá dữ liệu thật.
+- [ ] 06/12: các thao tác ghi qua UI (lưu nhà thầu không trúng/lý do, sửa nhóm vùng, dọn trường thừa) vẫn chờ phiên writer/admin; tài khoản kiểm thử tạm thời đã bị từ chối, phiên hiện tại là viewer.
+
 - [x] 01/12: bổ sung thống kê đã thanh toán/còn lại theo tổng hợp đồng từng gói, loại hợp đồng và nhà thầu không trúng/lý do; nhập lý do trong Dữ liệu chung, lưu/không lưu cùng biểu mẫu; 229 kiểm thử đạt, xem dữ liệu thật và tải Excel 14 cột/12 công thức đạt, build OK; không sửa dữ liệu thật.
 - [ ] 01/12: kiểm chứng nhập/lưu và đọc lại lý do qua giao diện; phiên hiện tại chỉ xem nên chưa thể thử lưu.
 
