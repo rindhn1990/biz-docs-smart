@@ -52,6 +52,8 @@ import { previousDocxPath, validateDocx } from "@/lib/docx-safety";
 import { reorderedRows, tenderSourceKey } from '@/lib/tender-template-data';
 import { SIGNER_FIELDS } from '@/lib/tender-controls';
 import { TemplateRegionDirectory } from '@/components/TemplateRegionDirectory';
+import { CenterGroupManager, useCenterGroups } from '@/components/CenterFieldGroups';
+import { centerKey } from '@/lib/tender-center';
 import { RegionMetadataEditor, type EditRegion } from '@/components/RegionMetadataEditor';
 import { refreshRegionData, syncRegionToData } from '@/lib/region-sync';
 import type { RegionPatch } from '@/lib/region-directory';
@@ -101,7 +103,7 @@ function TemplatesPage() {
   const navigate = useNavigate();
   const { module, tpl } = Route.useSearch();
   const queryClient = useQueryClient();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, canWrite } = useAuth();
   const [selectedId, setSelectedId] = useState<string | null>(tpl ?? null);
   const [method, setMethod] = useState<TenderMethod>(DEFAULT_METHOD);
   const [busy, setBusy] = useState<"upload" | "export" | "replace" | "delete" | null>(null);
@@ -170,11 +172,17 @@ function TemplatesPage() {
   });
 
   const current = list.find((t) => t.id === currentId) ?? null;
-  const rows = mappings.data ?? [];
+  const rawRows = mappings.data ?? [];
   const inheritedSources = useQuery({
     queryKey: ["template_mappings", "inherited-sources", module],
     queryFn: () => loadInheritedSources(module),
   });
+  const groupMethod = module === 'tender' ? current?.method ?? null : null;
+  const centerGroups = useCenterGroups(groupMethod, user?.id ?? null);
+  const fieldKeyOf = (m: Mapping) => centerKey(m.source_field || inheritedSources.data?.get(normKey(m.placeholder)) || m.placeholder);
+  const groupRank = new Map(centerGroups.groups.map((g, i) => [g.id, i]));
+  const rankOf = (m: Mapping) => { const g = groupMethod ? centerGroups.groupOf(fieldKeyOf(m)) : null; return g ? groupRank.get(g) ?? 1e9 : 1e9; };
+  const rows = groupMethod && centerGroups.groups.length ? rawRows.map((m, i) => ({ m, i })).sort((a, b) => rankOf(a.m) - rankOf(b.m) || a.i - b.i).map(x => x.m) : rawRows;
   const sourceFields =
     module === "payment"
       ? PAYMENT_TEMPLATE_FIELDS
@@ -994,11 +1002,13 @@ function TemplatesPage() {
             </div>
           ) : null}
 
+          {groupMethod ? <CenterGroupManager method={groupMethod} state={centerGroups} canWrite={canWrite} /> : null}
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full min-w-[420px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium">Chỗ trống</th>
+                  {groupMethod ? <th className="px-4 py-2.5 font-medium">Đầu mục</th> : null}
                   <th className="px-4 py-2.5 font-medium">Trường nguồn</th>
                   <th className="px-4 py-2.5 font-medium">Kiểu ngày</th>
                   <th className="px-4 py-2.5 font-medium">Gợi ý nhập (chỉ hướng dẫn, không điền vào file)</th>
@@ -1006,14 +1016,17 @@ function TemplatesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map((m, index) => (
-                  <tr key={m.id}>
+                {rows.map((m, index) => { const gid = groupMethod ? centerGroups.groupOf(fieldKeyOf(m)) : null; const prevGid = index > 0 && groupMethod ? centerGroups.groupOf(fieldKeyOf(rows[index - 1] as Mapping)) : undefined; const showHead = !!groupMethod && centerGroups.groups.length > 0 && (index === 0 || gid !== prevGid); return (
+                  <Fragment key={m.id}>
+                  {showHead ? <tr className="bg-muted/40"><td colSpan={isAdmin ? 6 : 5} className="px-4 py-2 text-xs font-semibold">{centerGroups.groups.find(g => g.id === gid)?.name ?? 'Chưa phân đầu mục'}</td></tr> : null}
+                  <tr>
                     <td className="px-4 py-2.5">
                       <span className="num rounded bg-muted px-1.5 py-0.5 text-xs">
                         {`${wrap[0]}${m.placeholder}${wrap[1]}`}
                       </span>
                       <span className="mt-1 block text-xs text-muted-foreground">{m.label}</span>{isAdmin ? <Button size="icon" variant="ghost" title="Sửa cấu hình vùng" aria-label={`Sửa cấu hình ${m.placeholder}`} onClick={() => editRegion(m.id)}><Pencil className="size-3.5" /></Button> : null}
                     </td>
+                    {groupMethod ? <td className="px-4 py-2.5"><select aria-label={`Đầu mục ${m.placeholder}`} className="max-w-48 rounded-md border border-input bg-background px-2 py-1.5 text-xs" value={gid ?? ''} disabled={!canWrite || centerGroups.loading} onChange={e => void centerGroups.assign(fieldKeyOf(m), e.target.value || null)}><option value="">Chưa phân đầu mục</option>{centerGroups.groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td> : null}
                     <td className="num px-4 py-2.5 text-xs text-muted-foreground">
                       <select aria-label={`Nguồn dữ liệu ${m.placeholder}`} value={m.source_field ?? ''} disabled={!isAdmin}
                         onChange={e => void saveSource(m.id, e.target.value)}
@@ -1062,11 +1075,12 @@ function TemplatesPage() {
                       </td>
                     ) : null}
                   </tr>
-                ))}
+                  </Fragment>
+                ); })}
                 {rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={isAdmin ? 5 : 4}
+                      colSpan={(isAdmin ? 5 : 4) + (groupMethod ? 1 : 0)}
                       className="px-4 py-8 text-center text-sm text-muted-foreground"
                     >
                       Mẫu này chưa khai báo chỗ trống nào.
