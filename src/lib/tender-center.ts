@@ -70,12 +70,14 @@ export function centerMoveOrder(
   target: string | null,
   groupId: string | null,
   userId: string | null,
+  after = false,
 ) {
   const keys = fields.map(field => field.key).filter(fieldKey => normKey(fieldKey) !== normKey(key));
   const savedGroups = new Map(existing.map(row => [normKey(row.field_key), row.group_id ?? null]));
   const groups = new Map(fields.map(field => [normKey(field.key), savedGroups.get(normKey(field.key)) ?? null]));
   groups.set(normKey(key), groupId);
   let at = target ? keys.findIndex(fieldKey => normKey(fieldKey) === normKey(target)) : -1;
+  if (at >= 0 && after) at += 1;
   if (at < 0) {
     const last = keys.map((fieldKey, index) => [fieldKey, index] as const)
       .filter(([fieldKey]) => groups.get(normKey(fieldKey)) === groupId).pop();

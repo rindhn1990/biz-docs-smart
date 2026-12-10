@@ -42,6 +42,8 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
   const [selectedTemplateId, setSelectedTemplateId] = useState('all');
   const [fieldOrdering, setFieldOrdering] = useState(false);
   const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dropAt, setDropAt] = useState<{ key: string; after: boolean } | null>(null);
+  const [dropTpl, setDropTpl] = useState<{ id: string; after: boolean } | null>(null);
   const fieldOrder = useQuery({queryKey:['tender_center_field_order',method],enabled:!!method,queryFn:async()=>{
     const result=await supabase.from('tender_center_field_order').select('method,field_key,sort_order,group_id').eq('method',method ?? '');
     if(result.error) throw result.error; return result.data ?? [];
@@ -67,7 +69,7 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
   }});
   const methodTemplates = orderedTenderTemplates(centerTemplatesForMethod(templates.data ?? [], method), order.data ?? []);
   const [dragTemplateId, setDragTemplateId] = useState<string | null>(null);
-  async function move(templateId: string, targetId: string) {
+  async function move(templateId: string, targetId: string, after = false) {
     if (!canWrite || ordering || busy || order.isLoading || order.error || templateId === targetId) return;
     const index = methodTemplates.findIndex(t => t.id === templateId);
     const target = methodTemplates.findIndex(t => t.id === targetId);
@@ -75,7 +77,9 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
     const next = [...methodTemplates];
     const [current] = next.splice(index, 1);
     if (!current) return;
-    next.splice(target, 0, current);
+    const at = next.findIndex(t => t.id === targetId);
+    next.splice(at + (after ? 1 : 0), 0, current);
+    if (next.every((t, i) => t.id === methodTemplates[i]?.id)) return;
     setOrdering(true);
     const {error} = await supabase.from('tender_template_order').upsert(next.map((t,i) => ({tender_id:tenderId,template_id:t.id,sort_order:i+1})),{onConflict:'tender_id,template_id'});
     if(error) toast.error('Không lưu được thứ tự', {description:error.message});
@@ -89,15 +93,15 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
   const visibleKeys = new Set(centerFields(selectedMappings,mappings.data?.inherited ?? new Map(),KHLCNT_FIELDS).map(f=>normKey(f.key)));
   const fields = allFields.filter(f=>visibleKeys.has(normKey(f.key)));
   const groupOf = new Map((fieldOrder.data ?? []).map(r=>[normKey(r.field_key), r.group_id as string | null]));
-  async function moveField(key: string, target: string | null, groupId: string | null) {
+  async function moveField(key: string, target: string | null, groupId: string | null, after = false) {
     if(!canWrite || !method || fieldOrdering || fieldOrder.isLoading || fieldOrder.error || key===target) return;
     setFieldOrdering(true);
     try {
-      const rows=centerMoveOrder(method,allFields,fieldOrder.data ?? [],key,target,groupId,user?.id ?? null);
+      const rows=centerMoveOrder(method,allFields,fieldOrder.data ?? [],key,target,groupId,user?.id ?? null,after);
       const result=await supabase.from('tender_center_field_order').upsert(rows,{onConflict:'method,field_key'});
       if(result.error) throw result.error;
       await queryClient.invalidateQueries({queryKey:['tender_center_field_order',method]});
-    }catch(e){toast.error('Không lưu được vị trí trường',{description:(e as Error).message});}finally{setFieldOrdering(false);setDragKey(null);}
+    }catch(e){toast.error('Không lưu được vị trí trường',{description:(e as Error).message});}finally{setFieldOrdering(false);setDragKey(null);setDropAt(null);}
   }
   async function groupAction(run: () => PromiseLike<{ error: { message: string } | null }>, ok?: string) {
     const result=await run(); if(result.error){toast.error('Không lưu được đầu mục',{description:result.error.message});return;}
@@ -164,7 +168,7 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
         {[...(groups.data ?? []).map(g=>({id:g.id as string|null,name:g.name})), {id:null,name:(groups.data?.length ? 'Chưa phân đầu mục' : '')}].map(group => {
           const groupFields=fields.filter(f=>{const g=groupOf.get(normKey(f.key)) ?? null;const eff=g&&(groups.data ?? []).some(x=>x.id===g)?g:null;return eff===group.id;});
           if(group.id===null && groupFields.length===0 && groups.data?.length) return null;
-          return <div key={group.id ?? 'none'} className={group.id || groups.data?.length ? 'rounded-lg border border-border' : ''} onDragOver={e=>{if(canWrite&&(dragKey||dragGroupId))e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragKey)void moveField(dragKey,null,group.id);else if(dragGroupId&&group.id)void moveGroup(dragGroupId,group.id);setDragGroupId(null);}}>
+          return <div key={group.id ?? 'none'} className={group.id || groups.data?.length ? 'rounded-lg border border-border' : ''} onDragOver={e=>{if(canWrite&&(dragKey||dragGroupId))e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragKey)void moveField(dragKey,null,group.id);else if(dragGroupId&&group.id)void moveGroup(dragGroupId,group.id);setDropAt(null);setDragGroupId(null);}}>
             {group.name ? <div className={`flex items-center gap-2 border-b border-border bg-muted/40 px-3 py-2 ${canWrite&&group.id?'cursor-grab':''}`} draggable={canWrite&&!!group.id} onDragStart={e=>{if(!group.id)return;setDragGroupId(group.id);e.dataTransfer.setData('text/plain',group.id);}} onDragEnd={()=>setDragGroupId(null)}>
               <FolderOpen className="size-4 text-muted-foreground"/>
               {canWrite&&group.id ? <input className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-hidden" defaultValue={group.name} aria-label="Tên đầu mục" onBlur={e=>{const v=e.target.value.trim();if(v&&v!==group.name&&group.id)void groupAction(()=>supabase.from('tender_center_field_group').update({name:v}).eq('id',group.id as string));}}/> : <span className="flex-1 text-sm font-semibold">{group.name}</span>}
@@ -174,9 +178,9 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
             <div className={`grid min-h-12 gap-3 md:grid-cols-2 ${group.name?'p-3':''}`}>
             {groupFields.length===0 ? <p className="text-xs text-muted-foreground md:col-span-2">Kéo ô dữ liệu vào đây.</p> : null}
             {groupFields.map(f => { const usage = centerFieldUsage(f.key, selectedMappings, mappings.data?.inherited ?? new Map(), now); const can=canWrite&&!fieldOrdering&&!fieldOrder.isLoading&&!fieldOrder.error; return <div key={f.key} data-field-key={f.key} draggable={can} title={can?'Giữ và kéo để di chuyển':undefined}
-              className={`rounded-md border border-transparent p-2 transition-colors ${can?'cursor-grab hover:border-border hover:bg-muted/30 active:cursor-grabbing':''} ${dragKey===f.key?'opacity-40':''}`}
-              onDragStart={e=>{if((e.target as HTMLElement).closest('input,textarea,select,summary')){e.preventDefault();return;}e.stopPropagation();setDragKey(f.key);e.dataTransfer.setData('text/plain',f.key);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragKey(null)}
-              onDragOver={e=>{if(canWrite&&dragKey)e.preventDefault();}} onDrop={e=>{e.preventDefault();e.stopPropagation();if(dragKey)void moveField(dragKey,f.key,group.id);}}>
+              className={`rounded-md border border-transparent p-2 transition-colors ${can?'cursor-grab hover:border-border hover:bg-muted/30 active:cursor-grabbing':''} ${dragKey===f.key?'opacity-40':''} ${dropAt?.key===f.key&&dragKey&&dragKey!==f.key?(dropAt.after?'shadow-[4px_0_0_0_var(--color-primary)] bg-primary/5':'shadow-[-4px_0_0_0_var(--color-primary)] bg-primary/5'):''}`}
+              onDragStart={e=>{if((e.target as HTMLElement).closest('input,textarea,select,summary')){e.preventDefault();return;}e.stopPropagation();setDragKey(f.key);e.dataTransfer.setData('text/plain',f.key);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>{setDragKey(null);setDropAt(null);}}
+              onDragOver={e=>{if(!canWrite||!dragKey)return;e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();const after=e.clientX>r.left+r.width/2;if(dropAt?.key!==f.key||dropAt.after!==after)setDropAt({key:f.key,after});}} onDrop={e=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect();const after=e.clientX>r.left+r.width/2;if(dragKey)void moveField(dragKey,f.key,group.id,after);setDropAt(null);}}>
           <label><span className="mb-1 block text-xs font-medium text-muted-foreground">{f.label} {usage.isNew ? <span className="ml-1 text-primary">Mới</span> : null}</span>
           {isDateField(f.key, f.label) ? <DateField value={values[f.key] ?? ''} readOnly={!canWrite} onChange={v => onChange(f.key, v)} /> :
             <input className="input" value={values[f.key] ?? ''} readOnly={!canWrite} onChange={e => onChange(f.key,e.target.value)} />}
@@ -187,8 +191,8 @@ export function TenderCenterWord({ tenderId, method, values, onChange, onSave, c
     <section className="panel">
       <header className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold">Xuất Word theo gói thầu</h2></header>
       {order.error ? <p className="p-4 text-destructive">Không tải được thứ tự mẫu theo gói.</p> : null}
-      {templates.error ? <p className="p-4 text-destructive">Không tải được mẫu Word.</p> : <ul className="divide-y divide-border px-4">{selectedTemplates.map(t => <li className={`flex flex-wrap items-center gap-2 py-3 ${dragTemplateId===t.id?'opacity-50':''}`} key={t.id} onDragOver={e=>{if(canWrite&&dragTemplateId)e.preventDefault();}} onDrop={e=>{e.preventDefault();if(dragTemplateId)void move(dragTemplateId,t.id);setDragTemplateId(null);}}>
-        {canWrite ? <Button size="icon" variant="ghost" className="cursor-grab" title="Kéo để đổi thứ tự" aria-label={`Kéo mẫu ${t.name}`} draggable={!ordering && !busy && !order.isLoading && !order.error} disabled={ordering || !!busy || order.isLoading || !!order.error} onDragStart={e=>{setDragTemplateId(t.id);e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>setDragTemplateId(null)}><GripVertical className="size-4" /></Button> : null}
+      {templates.error ? <p className="p-4 text-destructive">Không tải được mẫu Word.</p> : <ul className="divide-y divide-border px-4">{selectedTemplates.map(t => <li className={`flex flex-wrap items-center gap-2 py-3 ${dragTemplateId===t.id?'opacity-50':''} ${dropTpl?.id===t.id&&dragTemplateId&&dragTemplateId!==t.id?(dropTpl.after?'shadow-[0_3px_0_0_var(--color-primary)]':'shadow-[0_-3px_0_0_var(--color-primary)]'):''}`} key={t.id} onDragOver={e=>{if(!canWrite||!dragTemplateId)return;e.preventDefault();const r=e.currentTarget.getBoundingClientRect();const after=e.clientY>r.top+r.height/2;if(dropTpl?.id!==t.id||dropTpl.after!==after)setDropTpl({id:t.id,after});}} onDrop={e=>{e.preventDefault();const r=e.currentTarget.getBoundingClientRect();const after=e.clientY>r.top+r.height/2;if(dragTemplateId)void move(dragTemplateId,t.id,after);setDragTemplateId(null);setDropTpl(null);}}>
+        {canWrite ? <Button size="icon" variant="ghost" className="cursor-grab" title="Kéo để đổi thứ tự" aria-label={`Kéo mẫu ${t.name}`} draggable={!ordering && !busy && !order.isLoading && !order.error} disabled={ordering || !!busy || order.isLoading || !!order.error} onDragStart={e=>{setDragTemplateId(t.id);e.dataTransfer.setData('text/plain',t.id);e.dataTransfer.effectAllowed='move';}} onDragEnd={()=>{setDragTemplateId(null);setDropTpl(null);}}><GripVertical className="size-4" /></Button> : null}
         <span className="w-6 text-sm text-muted-foreground">{methodTemplates.findIndex(item => item.id === t.id)+1}.</span>
         <span className="min-w-0 flex-1 text-sm font-medium">{t.name}</span>
         

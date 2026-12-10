@@ -33,3 +33,10 @@ it('preserves existing group memberships while reordering another mixed-case fie
   ['tengoithau',null],['numdutoan','group-khlcnt'],['datedutoan','group-khlcnt'],
  ]);
 });
+it('drop after target places field right after it', () => {
+  const f = ['a','b','c','d'].map(key => ({ key }));
+  const before = centerMoveOrder('m', f, [], 'd', 'b', null, null).map(r => r.field_key);
+  const after = centerMoveOrder('m', f, [], 'a', 'c', null, null, true).map(r => r.field_key);
+  assert.deepEqual(before, ['a','d','b','c']);
+  assert.deepEqual(after, ['b','c','a','d']);
+});
