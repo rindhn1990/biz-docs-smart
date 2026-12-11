@@ -82,6 +82,79 @@ export type Database = {
         }
         Relationships: []
       }
+      checklist_template_items: {
+        Row: {
+          date_key: string | null
+          id: string
+          kind: string
+          label: string
+          number_key: string | null
+          sort_order: number
+          template_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          date_key?: string | null
+          id?: string
+          kind: string
+          label: string
+          number_key?: string | null
+          sort_order: number
+          template_id: string
+          updated_at?: string
+        }
+        Update: {
+          date_key?: string | null
+          id?: string
+          kind?: string
+          label?: string
+          number_key?: string | null
+          sort_order?: number
+          template_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "checklist_template_items_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      checklist_templates: {
+        Row: {
+          col_labels: NonNullable<Json>
+          id: string
+          method: string
+          name: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          col_labels?: NonNullable<Json>
+          id?: string
+          method: string
+          name: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          col_labels?: NonNullable<Json>
+          id?: string
+          method?: string
+          name?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       contractors: {
         Row: {
           address: string | null
@@ -1696,6 +1769,119 @@ export type Database = {
           },
         ]
       }
+      tender_checklist_items: {
+        Row: {
+          auto_date: boolean
+          auto_number: boolean
+          checklist_id: string
+          doc_date: string | null
+          doc_number: string
+          id: string
+          kind: string
+          label: string
+          note: string
+          sort_order: number
+          template_item_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          auto_date?: boolean
+          auto_number?: boolean
+          checklist_id: string
+          doc_date?: string | null
+          doc_number?: string
+          id?: string
+          kind: string
+          label: string
+          note?: string
+          sort_order: number
+          template_item_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          auto_date?: boolean
+          auto_number?: boolean
+          checklist_id?: string
+          doc_date?: string | null
+          doc_number?: string
+          id?: string
+          kind?: string
+          label?: string
+          note?: string
+          sort_order?: number
+          template_item_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tender_checklist_items_checklist_id_fkey"
+            columns: ["checklist_id"]
+            isOneToOne: false
+            referencedRelation: "tender_checklists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tender_checklist_items_template_item_id_fkey"
+            columns: ["template_item_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_template_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tender_checklists: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          method: string
+          template_id: string
+          tender_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          method: string
+          template_id: string
+          tender_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          method?: string
+          template_id?: string
+          tender_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tender_checklists_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "checklist_templates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tender_checklists_tender_id_fkey"
+            columns: ["tender_id"]
+            isOneToOne: true
+            referencedRelation: "tenders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tender_contractors: {
         Row: {
           bid_received_date: string | null
@@ -2289,11 +2475,20 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      create_tender_checklist: { Args: { _tender_id: string }; Returns: string }
       delete_hr_entity: {
         Args: { _id: string; _kind: string }
         Returns: undefined
       }
+      reorder_checklist_template_items: {
+        Args: { _item_ids: string[]; _template_id: string }
+        Returns: undefined
+      }
       reorder_hr_units: { Args: { _ids: string[] }; Returns: undefined }
+      reorder_tender_checklist: {
+        Args: { _checklist_id: string; _item_ids: string[] }
+        Returns: undefined
+      }
       reset_document_fields: { Args: { _document_id: string }; Returns: number }
       update_template_region_group: {
         Args: { _changes: Json }
