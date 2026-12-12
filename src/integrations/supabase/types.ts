@@ -1774,12 +1774,14 @@ export type Database = {
           auto_date: boolean
           auto_number: boolean
           checklist_id: string
+          date_key: string | null
           doc_date: string | null
           doc_number: string
           id: string
           kind: string
           label: string
           note: string
+          number_key: string | null
           sort_order: number
           template_item_id: string | null
           updated_at: string
@@ -1790,12 +1792,14 @@ export type Database = {
           auto_date?: boolean
           auto_number?: boolean
           checklist_id: string
+          date_key?: string | null
           doc_date?: string | null
           doc_number?: string
           id?: string
           kind: string
           label: string
           note?: string
+          number_key?: string | null
           sort_order: number
           template_item_id?: string | null
           updated_at?: string
@@ -1805,12 +1809,14 @@ export type Database = {
           auto_date?: boolean
           auto_number?: boolean
           checklist_id?: string
+          date_key?: string | null
           doc_date?: string | null
           doc_number?: string
           id?: string
           kind?: string
           label?: string
           note?: string
+          number_key?: string | null
           sort_order?: number
           template_item_id?: string | null
           updated_at?: string
@@ -1835,6 +1841,7 @@ export type Database = {
       }
       tender_checklists: {
         Row: {
+          col_labels: Json | null
           created_at: string
           created_by: string | null
           id: string
@@ -1846,6 +1853,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          col_labels?: Json | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1856,6 +1864,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          col_labels?: Json | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -2474,6 +2483,10 @@ export type Database = {
       complete_password_change: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      copy_checklist_template: {
+        Args: { _method: string; _source_id: string }
+        Returns: string
       }
       create_tender_checklist: { Args: { _tender_id: string }; Returns: string }
       delete_hr_entity: {

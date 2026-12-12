@@ -5,8 +5,8 @@ Nguyên tắc: không sửa code khi chưa chốt hạng mục; ưu tiên module
 
 ## Trạng thái hiện tại (đã có)
 
-- [ ] 11/12 — Checklist văn bản theo gói/hình thức: dữ liệu + RLS + 2 mẫu seed; tab Checklist; xuất Word/Excel; tự lấy số/ngày; quản trị mẫu; kiểm thử toàn bộ và UI không giữ dữ liệu thử.
-- [ ] 11/12 — Đối chiếu trực tiếp 2 file gốc khi tệp được tải lên; hiện triển khai theo nội dung chi tiết trong yêu cầu, chuẩn hoá mẫu Đàm phán giá thành I–V.
+- [ ] 12/12 — Hoàn thiện Checklist: kiểm tra kiểu/233 kiểm thử ban đầu đạt; nối tab sau Dữ liệu chung; quản lý mẫu admin; kiểm tra file xuất và UI không giữ dữ liệu thử. Không ghi export_history và không sửa bốn tệp Word bảo vệ.
+- [x] 12/12 — Dùng đúng hai mẫu đã nạp theo yêu cầu trước; không tìm hai file gốc chưa được tải lên.
 - [x] 09/12: đầu mục ở Mẫu văn bản: tsgo sạch, 232/232 kiểm thử; UI thật thấy cột Đầu mục và dòng tiêu đề; tạo đầu mục tạm ở Mẫu văn bản hiện ngay ở gói thầu cùng hình thức, rồi đã xoá (database còn 0 dòng thử).
 
 - [x] 06/12: tiếp tục kiểm chứng các phần đã triển khai; tsgo sạch, 232/232 kiểm thử đạt. UI viewer xác nhận đầu mục Kế hoạch lựa chọn nhà thầu có 5 trường, 31 trường Word và nhãn nguồn; danh mục Đàm phán trực tiếp gộp còn 40 ký hiệu, tìm đúng Ban_Chuyen_mon/Date_totrinh_KQ và lọc 8 nhóm lệch; gói chưa chọn nhà thầu không trúng không tự điền; thống kê có cột không trúng/lý do. Không ghi hay xoá dữ liệu thật.

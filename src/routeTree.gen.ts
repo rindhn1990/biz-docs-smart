@@ -28,6 +28,7 @@ import { Route as AppHoSoDauThauIndexRouteImport } from './routes/_app/ho-so-dau
 import { Route as AppHoSoDauThauDocumentIdRouteImport } from './routes/_app/ho-so-dau-thau/$documentId'
 import { Route as AppHoSoDauThauBaoCaoRouteImport } from './routes/_app/ho-so-dau-thau/bao-cao'
 import { Route as AppHoSoDauThauDuLieuRouteImport } from './routes/_app/ho-so-dau-thau/du-lieu'
+import { Route as AppQuanTriMauChecklistRouteImport } from './routes/_app/quan-tri_.mau-checklist'
 import { Route as AppGoiThauTenderIdIndexRouteImport } from './routes/_app/goi-thau/$tenderId/index'
 import { Route as AppGoiThauTenderIdBuocStepIdRouteImport } from './routes/_app/goi-thau/$tenderId/buoc.$stepId'
 
@@ -126,6 +127,11 @@ const AppHoSoDauThauDuLieuRoute = AppHoSoDauThauDuLieuRouteImport.update({
   path: '/ho-so-dau-thau/du-lieu',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppQuanTriMauChecklistRoute = AppQuanTriMauChecklistRouteImport.update({
+  id: '/quan-tri_/mau-checklist',
+  path: '/quan-tri/mau-checklist',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppGoiThauTenderIdIndexRoute = AppGoiThauTenderIdIndexRouteImport.update({
   id: '/goi-thau/$tenderId/',
   path: '/goi-thau/$tenderId/',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/ho-so-dau-thau/$documentId': typeof AppHoSoDauThauDocumentIdRoute
   '/ho-so-dau-thau/bao-cao': typeof AppHoSoDauThauBaoCaoRoute
   '/ho-so-dau-thau/du-lieu': typeof AppHoSoDauThauDuLieuRoute
+  '/quan-tri/mau-checklist': typeof AppQuanTriMauChecklistRoute
   '/goi-thau/': typeof AppGoiThauIndexRoute
   '/ho-so-dau-thau/': typeof AppHoSoDauThauIndexRoute
   '/goi-thau/$tenderId/': typeof AppGoiThauTenderIdIndexRoute
@@ -177,6 +184,7 @@ export interface FileRoutesByTo {
   '/ho-so-dau-thau/$documentId': typeof AppHoSoDauThauDocumentIdRoute
   '/ho-so-dau-thau/bao-cao': typeof AppHoSoDauThauBaoCaoRoute
   '/ho-so-dau-thau/du-lieu': typeof AppHoSoDauThauDuLieuRoute
+  '/quan-tri/mau-checklist': typeof AppQuanTriMauChecklistRoute
   '/goi-thau': typeof AppGoiThauIndexRoute
   '/ho-so-dau-thau': typeof AppHoSoDauThauIndexRoute
   '/goi-thau/$tenderId': typeof AppGoiThauTenderIdIndexRoute
@@ -201,6 +209,7 @@ export interface FileRoutesById {
   '/_app/ho-so-dau-thau/$documentId': typeof AppHoSoDauThauDocumentIdRoute
   '/_app/ho-so-dau-thau/bao-cao': typeof AppHoSoDauThauBaoCaoRoute
   '/_app/ho-so-dau-thau/du-lieu': typeof AppHoSoDauThauDuLieuRoute
+  '/_app/quan-tri_/mau-checklist': typeof AppQuanTriMauChecklistRoute
   '/_app/goi-thau/': typeof AppGoiThauIndexRoute
   '/_app/ho-so-dau-thau/': typeof AppHoSoDauThauIndexRoute
   '/_app/goi-thau/$tenderId/': typeof AppGoiThauTenderIdIndexRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/ho-so-dau-thau/$documentId'
     | '/ho-so-dau-thau/bao-cao'
     | '/ho-so-dau-thau/du-lieu'
+    | '/quan-tri/mau-checklist'
     | '/goi-thau/'
     | '/ho-so-dau-thau/'
     | '/goi-thau/$tenderId/'
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/ho-so-dau-thau/$documentId'
     | '/ho-so-dau-thau/bao-cao'
     | '/ho-so-dau-thau/du-lieu'
+    | '/quan-tri/mau-checklist'
     | '/goi-thau'
     | '/ho-so-dau-thau'
     | '/goi-thau/$tenderId'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/_app/ho-so-dau-thau/$documentId'
     | '/_app/ho-so-dau-thau/bao-cao'
     | '/_app/ho-so-dau-thau/du-lieu'
+    | '/_app/quan-tri_/mau-checklist'
     | '/_app/goi-thau/'
     | '/_app/ho-so-dau-thau/'
     | '/_app/goi-thau/$tenderId/'
@@ -417,6 +429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppHoSoDauThauDuLieuRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/quan-tri_/mau-checklist': {
+      id: '/_app/quan-tri_/mau-checklist'
+      path: '/quan-tri/mau-checklist'
+      fullPath: '/quan-tri/mau-checklist'
+      preLoaderRoute: typeof AppQuanTriMauChecklistRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/goi-thau/$tenderId/': {
       id: '/_app/goi-thau/$tenderId/'
       path: '/goi-thau/$tenderId'
@@ -449,6 +468,7 @@ interface AppRouteRouteChildren {
   AppHoSoDauThauDocumentIdRoute: typeof AppHoSoDauThauDocumentIdRoute
   AppHoSoDauThauBaoCaoRoute: typeof AppHoSoDauThauBaoCaoRoute
   AppHoSoDauThauDuLieuRoute: typeof AppHoSoDauThauDuLieuRoute
+  AppQuanTriMauChecklistRoute: typeof AppQuanTriMauChecklistRoute
   AppGoiThauIndexRoute: typeof AppGoiThauIndexRoute
   AppHoSoDauThauIndexRoute: typeof AppHoSoDauThauIndexRoute
   AppGoiThauTenderIdIndexRoute: typeof AppGoiThauTenderIdIndexRoute
@@ -470,6 +490,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppHoSoDauThauDocumentIdRoute: AppHoSoDauThauDocumentIdRoute,
   AppHoSoDauThauBaoCaoRoute: AppHoSoDauThauBaoCaoRoute,
   AppHoSoDauThauDuLieuRoute: AppHoSoDauThauDuLieuRoute,
+  AppQuanTriMauChecklistRoute: AppQuanTriMauChecklistRoute,
   AppGoiThauIndexRoute: AppGoiThauIndexRoute,
   AppHoSoDauThauIndexRoute: AppHoSoDauThauIndexRoute,
   AppGoiThauTenderIdIndexRoute: AppGoiThauTenderIdIndexRoute,

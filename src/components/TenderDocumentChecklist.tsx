@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, Download, FileSpreadsheet, FileText, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { saveAs } from 'file-saver';
 import { toast } from 'sonner';
@@ -17,7 +18,6 @@ import {
   checklistLabels,
   checklistProgress,
   checklistSourceLabel,
-  copyChecklistTemplate,
   normalizeChecklistDate,
   numberChecklistRows,
   reorderChecklistRows,
@@ -51,6 +51,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
   const [rows, setRows] = useState<TenderChecklistItem[]>([]);
   const rowsRef = useRef<TenderChecklistItem[]>([]);
   const snapshots = useRef(new Map<string, string>());
+  const saveQueues = useRef(new Map<string, Promise<boolean>>());
   const [busy, setBusy] = useState(false);
   const [missingOnly, setMissingOnly] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
@@ -66,7 +67,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
       if (templatesResult.error) throw templatesResult.error;
       if (templateItemsResult.error) throw templateItemsResult.error;
       if (checklistResult.error) throw checklistResult.error;
-      const checklist = checklistResult.data as TenderChecklist | null;
+      const checklist = checklistResult.data ? { ...checklistResult.data, col_labels: checklistLabels(checklistResult.data.col_labels) } as TenderChecklist : null;
       let items: TenderChecklistItem[] = [];
       if (checklist) {
         const result = await supabase.from('tender_checklist_items').select('*').eq('checklist_id', checklist.id).order('sort_order');
@@ -84,6 +85,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
 
   useEffect(() => {
     const next = bundle.data?.items ?? [];
+    if (rowsRef.current.some(row => rowFingerprint(row) !== snapshots.current.get(row.id))) return;
     rowsRef.current = next;
     setRows(next);
     snapshots.current = new Map(next.map(row => [row.id, rowFingerprint(row)]));
@@ -98,11 +100,11 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
     setSaveState({ kind: 'idle' });
   }
   function replaceRow(next: TenderChecklistItem) {
-    replaceRows(rowsRef.current.map(row => row.id === next.id ? next : row));
     snapshots.current.set(next.id, rowFingerprint(next));
   }
 
   async function persistRow(row: TenderChecklistItem) {
+    if (!canWrite) return true;
     if (rowFingerprint(row) === snapshots.current.get(row.id)) return true;
     setSaveState({ kind: 'saving' });
     const { data, error } = await supabase.from('tender_checklist_items').update({
@@ -126,16 +128,28 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
       return false;
     }
     replaceRow(data as TenderChecklistItem);
+    replaceRows(rowsRef.current.map(current => current.id !== row.id ? current : rowFingerprint(current) === rowFingerprint(row) ? data as TenderChecklistItem : { ...current, updated_at: data.updated_at }));
     setSaveState({ kind: 'saved' });
     return true;
   }
 
   async function saveRow(id: string) {
-    const row = rowsRef.current.find(item => item.id === id);
-    if (row) await persistRow(row);
+    const previous = saveQueues.current.get(id) ?? Promise.resolve(true);
+    const next = previous.then(async () => {
+      const row = rowsRef.current.find(item => item.id === id);
+      return row ? persistRow(row) : true;
+    });
+    saveQueues.current.set(id, next);
+    return next;
+  }
+
+  async function savePending() {
+    for (const row of rowsRef.current) if (!await saveRow(row.id)) return false;
+    return true;
   }
 
   async function refresh() {
+    if (!await savePending()) return;
     setSaveState({ kind: 'idle' });
     await bundle.refetch();
   }
@@ -163,6 +177,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
   async function addRow(kind: 'section' | 'item') {
     const checklist = bundle.data?.checklist;
     if (!checklist) return;
+    if (!await savePending()) return;
     setBusy(true);
     const sortOrder = Math.max(0, ...rowsRef.current.map(row => row.sort_order)) + 1;
     const { error } = await supabase.from('tender_checklist_items').insert({
@@ -179,6 +194,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
   }
 
   async function removeRow(row: TenderChecklistItem) {
+    if (!await savePending()) return;
     setBusy(true);
     const { error } = await supabase.from('tender_checklist_items').delete().eq('id', row.id);
     setBusy(false);
@@ -188,6 +204,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
   }
 
   async function moveRow(row: TenderChecklistItem, direction: -1 | 1) {
+    if (!await savePending()) return;
     const ordered = [...rowsRef.current].sort((a, b) => a.sort_order - b.sort_order);
     const index = ordered.findIndex(item => item.id === row.id);
     const target = index + direction;
@@ -207,6 +224,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
   async function fillFromTender() {
     const checklist = bundle.data?.checklist;
     if (!checklist) return;
+    if (!await savePending()) return;
     setBusy(true);
     try {
       const [shared, documentsResult, contractsResult] = await Promise.all([
@@ -224,7 +242,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
         for (const field of fieldsResult.data ?? []) if (field.value?.trim()) documentValues[field.field_key] = field.value.trim();
       }
       const values = { ...documentValues };
-      for (const [key, value] of Object.entries(shared)) if (value.trim()) values[key] = value;
+      for (const [key, value] of Object.entries(shared)) values[key] = value;
       const contracts = (contractsResult.data ?? []) as ChecklistContract[];
       const contractIds = contracts.map(contract => contract.id);
       let payments: ChecklistPayment[] = [];
@@ -240,7 +258,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
       for (const row of result.rows) {
         const before = rowsRef.current.find(item => item.id === row.id);
         if (rowFingerprint(row) !== rowFingerprint(before ?? row) || rowFingerprint(row) !== snapshots.current.get(row.id)) {
-          if (await persistRow(row)) saved += 1;
+          if (await saveRow(row.id)) saved += 1;
           else failed += 1;
         }
       }
@@ -255,15 +273,15 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
 
   async function exportFile(extension: 'docx' | 'xlsx') {
     const checklist = bundle.data?.checklist;
-    const template = bundle.data?.templates.find(item => item.id === checklist?.template_id);
-    if (!checklist || !template) return;
+    if (!checklist || !await savePending()) return;
+    const labels = checklist.col_labels ?? checklistLabels(null);
     setBusy(true);
     try {
       const exportedAt = new Date();
       const exporter = await import('@/lib/checklist-export');
       const blob = extension === 'docx'
-        ? await exporter.createChecklistDocxBlob(checklist, tenderName, template.col_labels, rowsRef.current)
-        : await exporter.createChecklistXlsxBlob(checklist, tenderName, template.col_labels, rowsRef.current, exportedAt);
+        ? await exporter.createChecklistDocxBlob(checklist, tenderName, labels, rowsRef.current)
+        : await exporter.createChecklistXlsxBlob(checklist, tenderName, labels, rowsRef.current, exportedAt);
       saveAs(blob, checklistFileName(tenderName, extension, exportedAt));
       toast.success(`Đã xuất ${extension === 'docx' ? 'Word' : 'Excel'}`);
     } catch (error) {
@@ -276,6 +294,7 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
   const checklist = bundle.data?.checklist;
   const template = bundle.data?.templates.find(item => item.method === method);
   const activeTemplate = bundle.data?.templates.find(item => item.id === checklist?.template_id);
+  const labels = checklist?.col_labels ?? activeTemplate?.col_labels ?? checklistLabels(null);
   const progress = useMemo(() => checklistProgress(rows), [rows]);
   const numbered = useMemo(() => numberChecklistRows(rows), [rows]);
   const visible = useMemo(() => {
@@ -291,9 +310,9 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
 
   if (bundle.isLoading) return <p className="py-12 text-center text-sm text-muted-foreground">Đang tải checklist…</p>;
   if (bundle.error) return <EmptyState title="Không tải được checklist" description={(bundle.error as Error).message} />;
-  if (!method) return <EmptyState title="Gói thầu chưa chọn hình thức" description="Chọn hình thức lựa chọn nhà thầu ở tab Thông tin trước khi tạo checklist." />;
+  if (!method && !checklist) return <EmptyState title="Gói thầu chưa chọn hình thức" description="Chọn hình thức lựa chọn nhà thầu ở tab Thông tin trước khi tạo checklist." />;
   if (!checklist) {
-    if (!template) return <EmptyState title={`Chưa có mẫu cho ${methodLabel(method)}`} description="Không tự suy diễn nội dung. Quản trị viên cần tạo mới hoặc nhân bản mẫu từ hình thức khác ở trang quản lý mẫu checklist." />;
+    if (!template) return <EmptyState title={`Chưa có mẫu cho ${methodLabel(method)}`} description="Quản trị viên cần tạo mới hoặc nhân bản mẫu từ hình thức khác." action={isAdmin ? <Button asChild><Link to="/quan-tri/mau-checklist" search={{ method: method ?? '' }}>Tạo mẫu checklist</Link></Button> : undefined} />;
     return <EmptyState title={`Chưa có checklist cho gói thầu này`} description={`Mẫu ${methodLabel(method)} gồm ${bundle.data?.templateItems.filter(item => item.template_id === template.id && item.kind === 'item').length ?? 0} văn bản theo các giai đoạn.`} action={canWrite ? <Button disabled={busy} onClick={() => void createChecklist()}>{busy ? <Loader2 className="animate-spin" /> : <Plus />}Tạo checklist theo mẫu {methodLabel(method)}</Button> : undefined} />;
   }
 
@@ -330,11 +349,11 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
             <tr><th colSpan={6} className="border-b border-border px-4 py-5 text-center font-serif text-lg font-bold">{checklist.title}</th></tr>
             <tr><th colSpan={6} className="border-b border-border px-4 py-3 text-left font-serif text-sm font-bold">TÊN GÓI THẦU: {tenderName}</th></tr>
             <tr className="border-b border-border bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
-              <th className="w-14 px-3 py-2.5 font-medium">{activeTemplate?.col_labels.stt ?? 'STT'}</th>
-              <th className="min-w-[330px] px-3 py-2.5 font-medium">{activeTemplate?.col_labels.content ?? 'Nội dung'}</th>
-              <th className="min-w-[190px] px-3 py-2.5 font-medium">{activeTemplate?.col_labels.number ?? 'Số văn bản'}</th>
-              <th className="w-[160px] px-3 py-2.5 font-medium">{activeTemplate?.col_labels.date ?? 'Ngày'}</th>
-              <th className="min-w-[170px] px-3 py-2.5 font-medium">{activeTemplate?.col_labels.note ?? 'Ghi chú'}</th>
+              <th className="w-14 px-3 py-2.5 font-medium">{labels.stt}</th>
+              <th className="min-w-[330px] px-3 py-2.5 font-medium">{labels.content}</th>
+              <th className="min-w-[190px] px-3 py-2.5 font-medium">{labels.number}</th>
+              <th className="w-[160px] px-3 py-2.5 font-medium">{labels.date}</th>
+              <th className="min-w-[170px] px-3 py-2.5 font-medium">{labels.note}</th>
               <th className="w-[130px] px-3 py-2.5 font-medium">Thao tác</th>
             </tr>
           </thead>
@@ -353,13 +372,11 @@ export function TenderDocumentChecklist({ tenderId, tenderName, method, canWrite
                 <td className="px-3 py-2"><textarea aria-label={`Nội dung ${number}`} readOnly={!canWrite} rows={2} value={row.label} onChange={event => changeRow(row.id, { label: event.target.value })} onBlur={() => void saveRow(row.id)} className="w-full resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 outline-none focus:border-input read-only:cursor-default" /></td>
                 <td className="px-3 py-2">
                   <input aria-label={`Số văn bản ${number}`} readOnly={!canWrite} value={row.doc_number} onChange={event => changeRow(row.id, { doc_number: event.target.value, auto_number: false })} onBlur={() => void saveRow(row.id)} className="input read-only:bg-muted" />
-                  {row.auto_number ? <span className="mt-1 block text-[11px] text-muted-foreground">tự lấy · {checklistSourceLabel(bundle.data?.templateItems.find(item => item.id === row.template_item_id)?.number_key ?? null)}</span> : null}
+                  {row.auto_number ? <span className="mt-1 block text-[11px] text-muted-foreground">tự lấy · {checklistSourceLabel(row.number_key ?? null)}</span> : null}
                 </td>
                 <td className="px-3 py-2">
-                  <div onBlur={() => void saveRow(row.id)}>
-                    <DateField readOnly={!canWrite} value={checklistDateDisplay(row.doc_date)} onChange={value => changeRow(row.id, { doc_date: normalizeChecklistDate(value), auto_date: false })} />
-                  </div>
-                  {row.auto_date ? <span className="mt-1 block text-[11px] text-muted-foreground">tự lấy · {checklistSourceLabel(bundle.data?.templateItems.find(item => item.id === row.template_item_id)?.date_key ?? null)}</span> : null}
+                  <DateField readOnly={!canWrite} value={checklistDateDisplay(row.doc_date)} onChange={value => { changeRow(row.id, { doc_date: normalizeChecklistDate(value), auto_date: false }); void saveRow(row.id); }} />
+                  {row.auto_date ? <span className="mt-1 block text-[11px] text-muted-foreground">tự lấy · {checklistSourceLabel(row.date_key ?? null)}</span> : null}
                 </td>
                 <td className="px-3 py-2"><textarea aria-label={`Ghi chú ${number}`} readOnly={!canWrite} rows={2} value={row.note} onChange={event => changeRow(row.id, { note: event.target.value })} onBlur={() => void saveRow(row.id)} className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 outline-none focus:border-primary read-only:bg-muted" /></td>
                 <td className="px-2 py-2"><RowActions row={row} index={numbered.findIndex(item => item.row.id === row.id)} count={numbered.length} canWrite={canWrite} isAdmin={isAdmin} busy={busy} onMove={moveRow} onDelete={removeRow} /></td>

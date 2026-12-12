@@ -73,6 +73,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
           title: "Quản trị",
           items: [
             { to: "/quy-trinh", label: "Quy trình mẫu", icon: Workflow },
+            { to: "/quan-tri/mau-checklist", label: "Mẫu checklist", icon: FileStack },
             { to: "/quan-tri", label: "Phân quyền người dùng", icon: ShieldCheck },
           ] as Item[],
         },

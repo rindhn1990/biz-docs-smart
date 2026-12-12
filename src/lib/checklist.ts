@@ -31,6 +31,7 @@ export type TenderChecklist = {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  col_labels?: ChecklistLabels;
 };
 export type TenderChecklistItem = {
   id: string;
@@ -46,6 +47,8 @@ export type TenderChecklistItem = {
   auto_date: boolean;
   updated_at: string;
   updated_by: string | null;
+  number_key?: string | null;
+  date_key?: string | null;
 };
 export type ChecklistContract = { id: string; contract_number: string; sign_date: string | null };
 export type ChecklistPayment = { contract_id: string; request_date: string | null };
@@ -80,7 +83,8 @@ export function copyChecklistTemplate(templateId: string, checklistId: string, r
 
 const ROMANS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
 export function romanNumber(value: number) {
-  if (value > 0 && value <= ROMANS.length) return ROMANS[value - 1]!;
+  const known = ROMANS[value - 1];
+  if (value > 0 && known) return known;
   const digits: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
   let rest = value;
   let out = '';
@@ -160,8 +164,10 @@ export function autoFillChecklistRows(
   const invalidDates = new Set<string>();
   let filled = 0;
   const next = rows.map(original => {
-    if (original.kind !== 'item' || !original.template_item_id) return { ...original };
-    const template = templates.get(original.template_item_id);
+    if (original.kind !== 'item') return { ...original };
+    const template = 'number_key' in original || 'date_key' in original
+      ? original
+      : original.template_item_id ? templates.get(original.template_item_id) : undefined;
     if (!template) return { ...original };
     const row = { ...original };
     const fillNumber = (value: string) => {
@@ -208,4 +214,8 @@ export function autoFillChecklistRows(
 export function checklistProgress(rows: readonly TenderChecklistItem[]) {
   const items = rows.filter(row => row.kind === 'item');
   return { done: items.filter(row => row.doc_number.trim() || row.doc_date).length, total: items.length };
+}
+
+export function checklistItemMissing(row: TenderChecklistItem) {
+  return row.kind === 'item' && !row.doc_number.trim() && !row.doc_date;
 }

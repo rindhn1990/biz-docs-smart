@@ -34,6 +34,7 @@ import { UnsavedDataGuard, type LeaveCheck } from '@/components/UnsavedDataGuard
 import { hasUnsavedValues } from '@/lib/unsaved-values';
 import { useInputHistory } from '@/hooks/useInputHistory';
 import { nonwinningBidders, nonwinningCandidates } from '@/lib/tender-stats';
+import { TenderDocumentChecklist } from '@/components/TenderDocumentChecklist';
 
 export const Route = createFileRoute("/_app/goi-thau/$tenderId/")({
   head: () => ({
@@ -60,6 +61,7 @@ const TABS = [
   { key: "checklist", label: "Các bước" },
   { key: "sources", label: "Nguồn dữ liệu" },
   { key: "data", label: "Dữ liệu chung" },
+  { key: "documents-checklist", label: "Checklist" },
   { key: "info", label: "Thông tin" },
 ] as const;
 
@@ -172,6 +174,8 @@ function TenderCaseDetail() {
         <Sources tenderId={tenderId} canWrite={canWrite} isAdmin={isAdmin} />
       ) : tab === "data" ? (
         <DataCenter key={tenderId} tenderId={tenderId} method={t.method} canWrite={canWrite} isAdmin={isAdmin} registerLeaveCheck={registerLeaveCheck} />
+      ) : tab === "documents-checklist" ? (
+        <TenderDocumentChecklist key={tenderId} tenderId={tenderId} tenderName={t.name} method={t.method} canWrite={canWrite} isAdmin={isAdmin} />
       ) : (
         <Info tender={t} />
       )}

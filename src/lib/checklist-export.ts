@@ -15,7 +15,7 @@ import { withTimestampedName } from './docx';
 import { checklistDateDisplay, numberChecklistRows, type ChecklistLabels, type TenderChecklist, type TenderChecklistItem } from './checklist';
 
 const CM = 567;
-const WORD_WIDTHS = [1.3, 5.5, 4.8, 4.9, 1.6].map(value => Math.round(value * CM));
+const WORD_WIDTHS = [1.3, 5.5, 4.8, 4.9, 1.6].map(value => Math.round(value * CM)) as [number, number, number, number, number];
 const WORD_TOTAL = WORD_WIDTHS.reduce((sum, value) => sum + value, 0);
 const BORDER = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
 const CELL_BORDERS = { top: BORDER, bottom: BORDER, left: BORDER, right: BORDER };
@@ -48,18 +48,18 @@ export function buildChecklistDocument(checklist: TenderChecklist, tenderName: s
   const tableRows = [
     new TableRow({ children: [wordCell(checklist.title, WORD_TOTAL, { bold: true, center: true, span: 5 })] }),
     new TableRow({ children: [wordCell(`TÊN GÓI THẦU: ${tenderName}`, WORD_TOTAL, { bold: true, span: 5 })] }),
-    new TableRow({ children: [labels.stt, labels.content, labels.number, labels.date, labels.note].map((label, index) => wordCell(label, WORD_WIDTHS[index]!, { bold: true, center: true })) }),
+    new TableRow({ tableHeader: true, children: [labels.stt, labels.content, labels.number, labels.date, labels.note].map((label, index) => wordCell(label, WORD_WIDTHS[index] ?? 0, { bold: true, center: true })) }),
     ...numbered.map(({ row, number }) => row.kind === 'section'
       ? new TableRow({ children: [
-          wordCell(number, WORD_WIDTHS[0]!, { bold: true, center: true }),
-          wordCell(row.label, WORD_TOTAL - WORD_WIDTHS[0]!, { bold: true, span: 4 }),
+          wordCell(number, WORD_WIDTHS[0], { bold: true, center: true }),
+          wordCell(row.label, WORD_TOTAL - WORD_WIDTHS[0], { bold: true, span: 4 }),
         ] })
       : new TableRow({ children: [
-          wordCell(number, WORD_WIDTHS[0]!, { center: true }),
-          wordCell(row.label, WORD_WIDTHS[1]!),
-          wordCell(row.doc_number, WORD_WIDTHS[2]!),
-          wordCell(checklistDateDisplay(row.doc_date), WORD_WIDTHS[3]!, { center: true }),
-          wordCell(row.note, WORD_WIDTHS[4]!),
+          wordCell(number, WORD_WIDTHS[0], { center: true }),
+          wordCell(row.label, WORD_WIDTHS[1]),
+          wordCell(row.doc_number, WORD_WIDTHS[2]),
+          wordCell(checklistDateDisplay(row.doc_date), WORD_WIDTHS[3], { center: true }),
+          wordCell(row.note, WORD_WIDTHS[4]),
         ] })),
   ];
   const table = new Table({
@@ -73,7 +73,7 @@ export function buildChecklistDocument(checklist: TenderChecklist, tenderName: s
     sections: [{
       properties: {
         page: {
-          size: { width: 12240, height: 15840 },
+          size: { width: WORD_TOTAL + 2268, height: 15840 },
           margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 },
         },
       },
